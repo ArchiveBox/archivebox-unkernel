@@ -1,0 +1,28 @@
+update-image.sh
+  s_a385c0da60da94::t_74ea96e2e394c8 26
+.github/workflows/release-live.yml
+  s_a385c0da60da94::t_74ea96e2e394c8 6-51
+  s_a385c0da60da94::t_633bc43f561b1d 1-5,52-69
+.dockerignore
+  s_a385c0da60da94::t_a85410f05ea808 5-6
+.gitignore
+  s_a385c0da60da94::t_82199c45bc72d2 1-6
+LICENSE
+  s_a385c0da60da94::t_030a8f15f83a23 1-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "698143d7e7c1ca47b90824aa876aa5aa7be8af70",
+  "prompts": {},
+  "sessions": {
+    "s_a385c0da60da94": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27a3d-1db2-7300-8185-846d1644b58a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
