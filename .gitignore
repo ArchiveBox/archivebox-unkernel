@@ -1,0 +1,6 @@
+node_modules/
+/artifacts/
+/runtime/artifacts/*
+!/runtime/artifacts/.gitkeep
+/runtime/android/
+/.image-update.*

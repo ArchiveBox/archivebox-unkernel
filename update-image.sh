@@ -23,7 +23,7 @@ if [[ "$current" == *"-${digest:7:12}" && -r "$artifacts/$current/version.json" 
 	exit 0
 fi
 
-bundle="$registry:live-${digest#sha256:}"
+bundle="ghcr.io/archivebox/archivebox-unkernel:live-${digest#sha256:}"
 # It can take a few minutes for CI to publish the guest after promoting :dev.
 if ! metadata=$(docker buildx imagetools inspect "$bundle" --raw 2>&1); then
 	if [[ "$metadata" == *"not found"* ]]; then
