@@ -1,0 +1,75 @@
+.dockerignore
+  s_a385c0da60da94::t_2c53e99c3f028f 1-4
+Caddyfile
+  s_a385c0da60da94::t_4e8c2357bcf15a 1-33
+Dockerfile
+  s_a385c0da60da94::t_f86f1bb863dcfe 1-46
+Dockerfile.runtime
+  s_a385c0da60da94::t_fb6adc606c712f 1-17
+WasmDroid-LICENSE
+  s_a385c0da60da94::t_8e9ee3f327ad99 1-21
+archivebox-live-update.service
+  s_a385c0da60da94::t_9897bafb514f91 1-9
+archivebox-live-update.timer
+  s_a385c0da60da94::t_965b2de63343ff 1-9
+build-image.sh
+  s_a385c0da60da94::t_f9dcbfdd1f83b5 1-23
+build-release.sh
+  s_a385c0da60da94::t_0b83bfda503768 1-36
+compose.yaml
+  s_a385c0da60da94::t_d674549aaf1533 1-32
+ethernet.js
+  s_a385c0da60da94::t_2d92aecac3832e 1-111
+image-env.sh
+  s_a385c0da60da94::t_1284d3e1e6841b 1-7
+package-lock.json
+  s_a385c0da60da94::t_62fa00b4b49e0a 1-65
+package.json
+  s_a385c0da60da94::t_e3e56a41e19fb1 1-13
+profile-startup.mjs
+  s_a385c0da60da94::t_fe627ac6c6951e 1-43
+provision-image.sh
+  s_a385c0da60da94::t_95b987f0933060 1-54
+provision-index.sh
+  s_a385c0da60da94::t_db91d964dedb19 1-49
+runtime/http.js
+  s_a385c0da60da94::t_31b866bdd83a8f 1-87
+runtime/index.html
+  s_a385c0da60da94::t_da873790c92e46 1-35
+runtime/kernel.js
+  s_a385c0da60da94::t_1d1658de7e0062 1-231
+runtime/live.css
+  s_a385c0da60da94::t_603f7d114f3ca3 1-22
+runtime/live.js
+  s_a385c0da60da94::t_c53bee0d044836 1-223
+runtime/relay.js
+  s_a385c0da60da94::t_086749e48745ec 1-51
+runtime/setup.sh
+  s_a385c0da60da94::t_e9b8dccd173559 1-67
+runtime/startup-ranges.json
+  s_a385c0da60da94::t_64a0460d7a0cd7 1
+runtime/sw.js
+  s_a385c0da60da94::t_70f8490185b775 1-80
+update-image.sh
+  s_a385c0da60da94::t_eacc0aad9e969e 1-100
+wisp-address.mjs
+  s_a385c0da60da94::t_9df8bc3a1c5add 1-111
+wisp.js
+  s_a385c0da60da94::t_82b7809185796f 1-57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2f245698f399a903731b22a1b9dc3e0b7be123dc",
+  "prompts": {},
+  "sessions": {
+    "s_a385c0da60da94": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27a3d-1db2-7300-8185-846d1644b58a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
