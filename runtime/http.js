@@ -27,15 +27,19 @@ function cookieHeader() {
 	return values.join('; ');
 }
 
-export function fetchArchiveBox(vm, { path, method, headers, body, credentials }) {
-	const url = new URL(`http://${self.location.host}`);
+export function fetchArchiveBox(vm, { path, method, headers, body, credentials }, origin = self.location.origin) {
+	// Android reaches the server through its private HTTP network. Linux uses
+	// the browser-facing VM origin. Django validates the host in both cases.
+	const url = new URL(origin);
+	const proto = url.protocol.slice(0, -1);
+	url.protocol = 'http:';
 	// Set the path separately so a path beginning with // cannot replace the authority.
 	const query = path.indexOf('?');
 	url.pathname = query === -1 ? path : path.slice(0, query);
 	if (query !== -1) url.search = path.slice(query);
 	const upstream = new Headers(headers);
 	// vsock is plaintext, but Django must see the visitor's HTTPS origin.
-	upstream.set('X-Forwarded-Proto', self.location.protocol.slice(0, -1));
+	upstream.set('X-Forwarded-Proto', proto);
 	const wireHeaders = { Cookie: credentials ? cookieHeader() : '' };
 	for (const name of ['Origin', 'Referer']) {
 		wireHeaders[name] = upstream.get(name);

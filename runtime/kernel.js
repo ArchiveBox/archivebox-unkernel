@@ -1,5 +1,5 @@
 import { BaseDisk, bundledKernelUrl, createKernel, HttpBase } from 'https://cdn.jsdelivr.net/npm/unkernel@0.3.0-261202-b033dc7/dist/web.mjs';
-import { fetchArchiveBox } from './http.js';
+import { fetchArchiveBox } from './http.js?v=2';
 
 let vm;
 let ready = false;
@@ -145,7 +145,8 @@ async function boot() {
 		if (configureNetwork.exitCode !== 0) throw new Error(configureNetwork.stderr);
 		completed = 2;
 		reportStatus('Opening the collection…');
-		const process = await vm.spawn('/bin/bash', ['/mnt/archivebox/setup.sh', android ? 'http://live.archivebox.io' : self.location.origin], { user: 'root' });
+		const guestOrigin = android ? 'http://live.archivebox.io' : self.location.origin;
+		const process = await vm.spawn('/bin/bash', ['/mnt/archivebox/setup.sh', guestOrigin], { user: 'root' });
 		const decoder = new TextDecoder();
 		let pending = '';
 		process.output.pipeTo(new WritableStream({ write(data) {
@@ -170,7 +171,7 @@ async function boot() {
 				path: '/api/v1/auth/check_api_token', method: 'POST',
 				headers: [['Content-Type', 'application/json']], credentials: false,
 				body: new TextEncoder().encode(JSON.stringify({token:'3c15c64f0ad0416bbd7d64f9e7ebd990'})).buffer,
-			});
+			}, guestOrigin);
 			if (!response.ok) throw new Error(`Demo sign-in: HTTP ${response.status}`);
 			const authentication = await response.json();
 			if (!authentication.success || authentication.username !== 'demo') {

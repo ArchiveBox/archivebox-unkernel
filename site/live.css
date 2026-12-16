@@ -54,3 +54,6 @@ pre { overflow: auto; max-height: 260px; font-size: 12px }
   .monitor { border-width: 6px }
   #macos { height: max(400px, 72vw) }
 }
+/* Touch positions use the canvas bounds. Keep those bounds on the display
+   when the phone is centered against the black fullscreen background. */
+.phone:fullscreen #android { inset: 0; margin: auto; width: min(100vw, 45dvh); height: min(100dvh, 222.22222vw) }

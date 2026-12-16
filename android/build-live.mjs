@@ -14,6 +14,30 @@ export async function buildLive(root, output) {
   const cache = path.join(root, '.cache/live');
   await fs.mkdir(live, {recursive: true});
   await fs.mkdir(cache, {recursive: true});
+  // Preserve the matched Android RAM and data snapshots. Ship only the
+  // small signed APK from the main branch release alongside the launcher.
+  const release = await fetch('https://api.github.com/repos/ArchiveBox/android-archivebox/releases/latest', {
+    headers: process.env.GH_TOKEN ? {Authorization: `Bearer ${process.env.GH_TOKEN}`} : {},
+  });
+  if (!release.ok) throw Error(`Android release: HTTP ${release.status}`);
+  const {tag_name: tag, assets} = await release.json();
+  const apk = assets.find(asset => asset.name === 'ArchiveBox-Android.apk');
+  if (!/^v[0-9.]+$/.test(tag) || !/^sha256:[a-f0-9]{64}$/.test(apk?.digest)) throw Error('Missing Android release or APK digest');
+  const sha = apk.digest.slice(7);
+  const file = `ArchiveBox-Android-${tag}.apk`;
+  const cached = path.join(cache, file);
+  let binary = await fs.readFile(cached).catch(() => null);
+  if (!binary || sha256(binary) !== sha) {
+    const response = await fetch(apk.browser_download_url);
+    if (!response.ok) throw Error(`Android app: HTTP ${response.status}`);
+    binary = Buffer.from(await response.arrayBuffer());
+    if (sha256(binary) !== sha) throw Error('Android APK checksum mismatch');
+    await fs.writeFile(cached, binary);
+  }
+  await fs.copyFile(cached, path.join(live, file));
+  const profile = JSON.parse(await fs.readFile(path.join(root, 'android/profile.json')));
+  profile.apk = {file, size: apk.size, sha256: sha, version: tag.slice(1)};
+  await fs.writeFile(path.join(live, 'profile.json'), JSON.stringify(profile, null, 2));
   const archive = path.join(cache, 'wasmdroid-source.tar.gz');
   let bytes = await fs.readFile(archive).catch(() => null);
   if (!bytes || sha256(bytes) !== sourceSHA) {

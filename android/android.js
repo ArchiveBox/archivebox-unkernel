@@ -16,18 +16,18 @@ export async function startAndroid(canvas, port, progress, serverReady) {
   // The launcher owns the data-disk lock before opening the server iframe.
   // Acquiring it here is too late: a second iframe only follows the first
   // server's status and never supplies the gateway needed to enter this code.
-  const config = await (await fetch('./profile.json')).json();
+  const config = await (await fetch('./profile.json', {cache: 'no-cache'})).json();
   const base = new URL(config.base);
   Object.assign(config, await (await fetch(new URL('runtime.json', base))).json());
   const manifest = await (await fetch(new URL('manifest.json', base))).json();
   const cache = await caches.open('archivebox-wasmdroid-v1');
-  const files = [config.kernel, manifest.snapshot, manifest.data, config.distro.front];
+  const files = [config.kernel, manifest.snapshot, manifest.data, config.distro.front, config.apk];
   const total = files.reduce((n, f) => n + f.size, 0);
   let loaded = 0, transferred = 0;
   const started = performance.now();
   const report = () => progress({text: 'Downloading', loaded, total, cached: loaded - transferred, speed: transferred * 1000 / Math.max(1, performance.now() - started)});
   async function download(file, range) {
-    const url = new URL(file.file, base).href;
+    const url = new URL(file.file, file === config.apk ? location.href : base).href;
     const key = `${url}?sha256=${file.sha256}`;
     let response = await cache.match(key);
     if (response) { loaded += file.size; report(); return response; }
@@ -54,13 +54,14 @@ export async function startAndroid(canvas, port, progress, serverReady) {
       await response.body.pipeTo(await frontFile.createWritable());
     }
   });
-  const [snapshot, kernel] = await Promise.all([
+  const [snapshot, kernel, apk] = await Promise.all([
     downloads[1].then(response => decodeSnapshotStream(response.body.pipeThrough(new DecompressionStream('gzip')), {
       onBytes: bytes => {
         if (loaded === total) progress({text: 'Reading snapshot', loaded: bytes, total: manifest.snapshot.rawSize});
       },
     })),
     downloads[0].then(response => response.arrayBuffer()),
+    downloads[4].then(response => response.blob()),
     downloads[2].then(response => response.arrayBuffer()).then(bytes => importDataDisk(new Uint8Array(bytes), {
       name: manifest.data.name, version: manifest.data.version, size: manifest.data.diskSize,
       uid: manifest.data.uid, gen: manifest.data.gen,
@@ -106,6 +107,16 @@ export async function startAndroid(canvas, port, progress, serverReady) {
   progress({text: 'Waking Android', completed: 3, steps: 4});
   const wake = await wakeAfterRestore(vm, true);
   if (wake.wake || wake.network) throw new Error(wake.wake || wake.network);
+  // Update in place so the prepared phone retains its server connection.
+  // Android checks that the update has the same signing key as the installed app.
+  progress({text: `Installing ArchiveBox ${config.apk.version}`, completed: 3, steps: 4});
+  const installer = await vm.spawn('cmd', ['package', 'install', '-r', '-S', String(apk.size)], {pty: false});
+  const [out, err, end] = await Promise.all([
+    new Response(installer.stdout).text(), new Response(installer.stderr).text(),
+    installer.ended, apk.stream().pipeTo(installer.stdin),
+  ]);
+  if (end.type !== 'exit' || end.code !== 0 || !/^Success/m.test(out)) throw Error(err || out || 'App update failed');
+  document.querySelector('#version').textContent = `ArchiveBox ${config.apk.version}`;
   // The prepared phone contains the app and its public demo API key, but no
   // WebView cookies. This launches against this visitor's server session.
   progress({text: 'Waiting for server', completed: 3, steps: 4});

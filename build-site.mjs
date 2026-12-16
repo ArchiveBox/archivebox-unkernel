@@ -41,11 +41,11 @@ const views = {
     </div>
     <canvas id="android" tabindex="0" aria-label="ArchiveBox Android app"></canvas>
     <iframe id="server" ${server} hidden></iframe>`,
-    '<output id="performance" aria-label="Android frame rate and first-frame latency"></output><a href="https://android.archivebox.io/">ArchiveBox for Android ↗</a>'],
+    '<span id="version"></span><output id="performance" aria-label="Android frame rate and first-frame latency"></output><a href="https://android.archivebox.io/">ArchiveBox for Android ↗</a>'],
   ios: [`<div class="loading">
       <img src="../icons/icon.png" width="56" height="56" alt="">
       <strong>ArchiveBox for iOS</strong>
-      <p>Run <a href="start.sh" download>start.sh</a> on an Apple silicon Mac with Docker, Xcode 27, Node and pnpm. Then connect to the local viewer.</p>
+      <p>Run <a href="start.sh" download>start.sh</a> on an Apple silicon Mac with Docker, Xcode 27, Node and pnpm. The first boot downloads about 11 GB. Then connect to the local viewer.</p>
       <button id="connect">Connect to iDroid</button>
       <small>127.0.0.1:8080</small>
       <a href="https://testflight.apple.com/join/wUG6DS6z">Try on iPhone ↗</a>
@@ -54,7 +54,7 @@ const views = {
     <div class="loading">
       <img src="../icons/icon.png" width="56" height="56" alt="">
       <strong>Start macOS</strong>
-      <p>Run <a download href="make-disk.sh">make-disk.sh</a> on an Apple silicon Mac with ArchiveBox installed. Choose the disk image it creates on your desktop.</p>
+      <p>Run <a download href="make-disk.sh">make-disk.sh</a> on an Apple silicon Mac running macOS 26.6 with ArchiveBox installed. Choose the disk image it creates on your desktop.</p>
       <button id="choose">Choose disk image</button><input type="file" id="disk" accept=".dmg,.img" hidden>
       <div id="boot" hidden><progress aria-label="Boot progress"></progress><small></small></div>
     </div>`, `<output id="status"></output><button id="restart" hidden>Restart</button>
@@ -89,6 +89,6 @@ for (const alias of ['server', 'runtime']) {
 }
 await fs.copyFile('ios/start.sh', output + '/ios/start.sh');
 await buildLive(process.cwd(), output);
-for (const file of ['live.js', 'profile.json']) await fs.copyFile('android/' + file, output + '/android/' + file);
+await fs.copyFile('android/live.js', output + '/android/live.js');
 execFileSync('bash', ['macos/build.sh'], {stdio: 'inherit'});
 execFileSync('uv', ['run', '--no-project', 'python', '.github/pages/site.py', 'render', output], {stdio: 'inherit'});

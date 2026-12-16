@@ -1,4 +1,4 @@
-import {startXnu} from './main.mjs';
+import {startXnu} from './web/main.mjs';
 
 const screen = document.querySelector('#screen');
 const loading = document.querySelector('.loading');
@@ -18,7 +18,10 @@ function emit(kind, data) {
     log.scrollTop = log.scrollHeight;
   }
   if (kind === 'status') {
-    const {progress, text} = data;
+    const {progress} = data;
+    // The worker can report a clean exit even when launchd has panicked.
+    const text = data.phase === 'done' && log.textContent.includes('initproc failed to start')
+      ? 'macOS could not start. Choose a macOS 26.6 disk image.' : data.text;
     status.textContent = text;
     boot.querySelector('small').textContent = text;
     if (progress?.total) {
