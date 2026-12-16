@@ -1,0 +1,31 @@
+build-site.mjs
+  s_a385c0da60da94::t_8c87c506b4f966 50,52,90-96
+ios/prepare.mjs
+  s_a385c0da60da94::t_438bd6cc23d807 1-67
+ios/start.sh
+  s_a385c0da60da94::t_3d6c8063cca3b5 5,52
+runtime/index.html
+  s_a385c0da60da94::t_a905225e18dbbc 8
+runtime/live.js
+  s_a385c0da60da94::t_38aeea5f26fca4 138,140-145,151,225-230
+site/live.css
+  s_a385c0da60da94::t_43d824738599dc 60-68
+site/site.js
+  s_a385c0da60da94::t_69ed1c3ed23ba3 36-39,41,43,45-62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3f4cd9a3082ce383e30db22fdee1ea3c30d7cd73",
+  "prompts": {},
+  "sessions": {
+    "s_a385c0da60da94": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27a3d-1db2-7300-8185-846d1644b58a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
