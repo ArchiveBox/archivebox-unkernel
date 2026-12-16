@@ -23,7 +23,7 @@ async function start() {
   if (device.id === 'linux') {
     device.querySelector('iframe').src = 'https://vm.archivebox.io/runtime/';
   } else {
-    await import('./live.js' + new URL(import.meta.url).search);
+    await import(new URL('./live.js' + new URL(import.meta.url).search, location.href).href);
   }
 }
 if (device && ['linux', 'phone', 'macos'].includes(device.id)) {
