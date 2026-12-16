@@ -12,10 +12,8 @@ const checked = async (bytes, expected) => {
   return bytes;
 };
 
-export async function startAndroid(canvas, port, progress, serverReady) {
-  // The launcher owns the data-disk lock before opening the server iframe.
-  // Acquiring it here is too late: a second iframe only follows the first
-  // server's status and never supplies the gateway needed to enter this code.
+export async function startAndroid(canvas, port, progress, serverReady, signal) {
+  signal.throwIfAborted();
   const config = await (await fetch('./profile.json', {cache: 'no-cache'})).json();
   const base = new URL(config.base);
   Object.assign(config, await (await fetch(new URL('runtime.json', base))).json());
@@ -44,7 +42,7 @@ export async function startAndroid(canvas, port, progress, serverReady) {
         remaining -= tail.get(Math.floor((remaining - 1) / pieceLength)).length;
       }
     })).catch(console.warn);
-    const incoming = await fetch(url, range ? {headers: {Range: `bytes=0-${file.size - 1}`}} : {});
+    const incoming = await fetch(url, {signal, headers: range ? {Range: `bytes=0-${file.size - 1}`} : {}});
     if (!incoming.ok || (range && incoming.status !== 206)) throw new Error(`Android download failed: ${incoming.status}`);
     const chunks = [];
     let offset = 0;
@@ -95,19 +93,23 @@ export async function startAndroid(canvas, port, progress, serverReady) {
     })),
     downloads[0].then(response => response.arrayBuffer()),
     downloads[4].then(response => response.blob()),
-    downloads[2].then(response => response.arrayBuffer()).then(bytes => importDataDisk(new Uint8Array(bytes), {
-      name: manifest.data.name, version: manifest.data.version, size: manifest.data.diskSize,
-      uid: manifest.data.uid, gen: manifest.data.gen,
-    })),
+    downloads[2].then(response => response.arrayBuffer()).then(bytes => {
+      signal.throwIfAborted();
+      return importDataDisk(new Uint8Array(bytes), {
+        name: manifest.data.name, version: manifest.data.version, size: manifest.data.diskSize,
+        uid: manifest.data.uid, gen: manifest.data.gen,
+      });
+    }),
     frontReady,
   ]);
   progress({text: 'Restoring Android', completed: 2, steps: 4});
   const platform = webPlatform(new URL(config.kernel.file, base), {module: new URL(config.gl, base)});
   platform.spawnWorker = () => {
+    signal.throwIfAborted();
     const worker = new Worker(new URL('./android-worker.js', import.meta.url), {type: 'module', name: 'wasmdroid'});
     // pagehide can happen during restore, before startAndroid returns its VM.
     // Stop that worker too, before another tab imports the shared data disk.
-    addEventListener('pagehide', () => worker.terminate(), {once: true});
+    signal.addEventListener('abort', () => worker.terminate(), {once: true});
     // Send the private route before the SDK boot message. Both are ordered
     // on this worker's channel, so no first request can escape to the relay.
     worker.postMessage({type: 'gateway-port'}, [port]);

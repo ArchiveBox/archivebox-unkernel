@@ -3,19 +3,21 @@ import { fetchArchiveBox } from './http.js?v=2';
 
 let vm;
 let ready = false;
-let androidPort;
-let android = false;
 let completed = 0;
 const steps = 5;
-async function attachAndroid() {
-  if (!ready || !androidPort || !android) return;
-  const { connectAndroid } = await import('./relay.js?v=4');
-  await connectAndroid(vm, androidPort);
-  postMessage({androidReady:true});
+const viewers = new Set();
+const startup = {startedAt: Date.now()};
+let booting;
+
+// Keep the disk, in-memory image cache, Django process and private vsock in
+// one worker. Each viewer gets its own stream ports and the current boot state.
+function report(data) {
+	Object.assign(startup, data);
+	for (const viewer of viewers) viewer.postMessage(data);
 }
 
 function reportStatus(status) {
-	postMessage({ status, statusAt: Date.now(), completed, steps });
+	report({ status, statusAt: Date.now(), completed, steps });
 }
 
 async function ethernet() {
@@ -97,7 +99,7 @@ function shareStartup(distro, plan, prefetch) {
 		if (data.bytes?.length !== distro.chunkSize) return;
 		distro.chunks.set(block, data.bytes);
 	};
-	postMessage({type: 'image-port', version: plan.version}, [port2]);
+	viewers.values().next().value?.postMessage({type: 'image-port', version: plan.version}, [port2]);
 }
 
 async function boot() {
@@ -107,7 +109,7 @@ async function boot() {
 	let kernelBytes = 0;
 	const startupChunks = new Map();
 	let startupBytes = 0;
-	function report() {
+	function measure() {
 		const now = performance.now();
 		const current = kernelBytes + (distro?.stats.bytes ?? 0);
 		const speed = (current - bytes) * 1000 / (now - slot);
@@ -115,11 +117,11 @@ async function boot() {
 		// Opportunistic reads outside the plan still count as downloaded bytes.
 		let loaded = 0;
 		for (const [chunk, size] of startupChunks) if (distro.chunks.has(chunk)) loaded += size;
-		postMessage({ bytes: current, speed, loaded, total: startupBytes, measuredAt: Date.now(), completed, steps });
+		report({ bytes: current, speed, loaded, total: startupBytes, measuredAt: Date.now(), completed, steps });
 		slot = now;
 		bytes = current;
 	}
-	const timer = setInterval(report, 400);
+	const timer = setInterval(measure, 400);
 	try {
 		reportStatus('Downloading the virtual machine…');
 		// The WASM download and network handshake do not depend on the guest disk.
@@ -144,12 +146,12 @@ async function boot() {
 		const prefetch = prefetchStartup(distro, plan.ranges);
 		prefetch.catch(console.warn);
 		shareStartup(distro, plan, prefetch);
-		report();
+		measure();
 		vm = await createKernel({
 			kernel,
 			memoryMiB: 2048,
 			// Shared memory keeps capture workers and Chromium on separate guest CPUs.
-			cpus: self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency) : 1,
+			cpus: self.crossOriginIsolated && typeof Worker === 'function' ? Math.min(4, navigator.hardwareConcurrency) : 1,
 			distro: new BaseDisk(distro),
 			disks: [{ kind: 'data', template: 'bundled', size: 8 * 1024 ** 3 }],
 			mounts: { '/mnt/archivebox': { 'setup.sh': setup, 'index.sqlite3.gz': index } },
@@ -171,7 +173,7 @@ async function boot() {
 		if (configureNetwork.exitCode !== 0) throw new Error(configureNetwork.stderr);
 		completed = 2;
 		reportStatus('Opening the collection…');
-		const guestOrigin = android ? 'http://live.archivebox.io' : self.location.origin;
+		const guestOrigin = self.location.origin;
 		const process = await vm.spawn('/bin/bash', ['/mnt/archivebox/setup.sh', guestOrigin], { user: 'root' });
 		const decoder = new TextDecoder();
 		let pending = '';
@@ -189,33 +191,12 @@ async function boot() {
 		} })).catch(console.error);
 		await Promise.race([waitForAdmin(), process.ended.then(() => { throw new Error('The ArchiveBox server exited'); })]);
 		completed = 3;
-		if (android) {
-			reportStatus('Signing in to ArchiveBox…');
-			// Validate the persisted token through the running server. Starting a second
-			// Django process on every visit repeats imports and configuration loading.
-			const response = await fetchArchiveBox(vm, {
-				path: '/api/v1/auth/check_api_token', method: 'POST',
-				headers: [['Content-Type', 'application/json']], credentials: false,
-				body: new TextEncoder().encode(JSON.stringify({token:'3c15c64f0ad0416bbd7d64f9e7ebd990'})).buffer,
-			}, guestOrigin);
-			if (!response.ok) throw new Error(`Demo sign-in: HTTP ${response.status}`);
-			const authentication = await response.json();
-			if (!authentication.success || authentication.username !== 'demo') {
-				// This public demo token exists only in the visitor's private browser VM.
-				// Use the normal ORM so API authentication and permissions stay intact.
-				const result = await vm.exec('/bin/bash', ['-ec', `source /opt/archivebox/env.sh
-cd /home/user/archivebox
-archivebox shell -c "from django.contrib.auth import get_user_model; from archivebox.api.models import APIToken; APIToken.objects.get_or_create(token='3c15c64f0ad0416bbd7d64f9e7ebd990', defaults={'created_by':get_user_model().objects.get(username='demo'), 'expires':None})"`], {user:'user'});
-				if (result.exitCode !== 0) throw new Error(result.stderr);
-			}
-		}
 		completed = 4;
 		reportStatus('Connecting to ArchiveBox…');
 		ready = true;
-		await attachAndroid();
 		completed = 5;
 		reportStatus('Ready');
-		postMessage({ ready, completed, steps });
+		report({ ready, completed, steps });
 	} finally {
 		clearInterval(timer);
 	}
@@ -235,9 +216,68 @@ async function waitForAdmin() {
 	throw signal.reason;
 }
 
-self.addEventListener('message', async ({ data, ports: [port] }) => {
-	if (data.type === 'boot') { android = data.android === true; boot().catch(error => postMessage({ error: String(error) })); }
-	if (data.type === 'gateway-port' && port && android) { androidPort = port; attachAndroid().catch(error => postMessage({error:String(error)})); return; }
+// A phone can join long after the admin has opened. Check the mobile
+// credentials on first use, without delaying the web viewer's startup.
+let mobileLogin;
+async function signIn() {
+	const guestOrigin = 'http://live.archivebox.io';
+	// Validate the persisted token through the running server. Starting a second
+	// Django process on every visit repeats imports and configuration loading.
+	const response = await fetchArchiveBox(vm, {
+		path: '/api/v1/auth/check_api_token', method: 'POST',
+		headers: [['Content-Type', 'application/json']], credentials: false,
+		body: new TextEncoder().encode(JSON.stringify({token:'3c15c64f0ad0416bbd7d64f9e7ebd990'})).buffer,
+	}, guestOrigin);
+	if (!response.ok) throw new Error(`Demo sign-in: HTTP ${response.status}`);
+	const authentication = await response.json();
+	if (!authentication.success || authentication.username !== 'demo') {
+		// This public demo token exists only in the visitor's private browser VM.
+		// Use the normal ORM so API authentication and permissions stay intact.
+		const result = await vm.exec('/bin/bash', ['-ec', `source /opt/archivebox/env.sh
+cd /home/user/archivebox
+archivebox shell -c "from django.contrib.auth import get_user_model; from archivebox.api.models import APIToken; APIToken.objects.get_or_create(token='3c15c64f0ad0416bbd7d64f9e7ebd990', defaults={'created_by':get_user_model().objects.get(username='demo'), 'expires':None})"`], {user:'user'});
+		if (result.exitCode !== 0) throw new Error(result.stderr);
+	}
+}
+
+async function receive({ data, ports: [port], currentTarget: viewer }) {
+	if (data.type === 'boot') {
+		viewers.add(viewer);
+		viewer.postMessage(startup);
+		if (!booting) {
+			const run = async () => {
+				try { await boot(); }
+				catch (error) { report({error: String(error)}); throw error; }
+			};
+			// The lock also excludes older, dedicated workers during upgrades.
+			booting = navigator.locks ? new Promise((resolve, reject) => {
+				navigator.locks.request('archivebox-live', async () => {
+					await run();
+					resolve();
+					await vm.exited;
+				}).catch(reject);
+			}) : run();
+			booting.catch(console.error);
+		}
+		return;
+	}
+	if (data.type === 'detach') {
+		viewers.delete(viewer);
+		viewer.close();
+		return;
+	}
+	if (data.type === 'gateway-port' && port) {
+		try {
+			await booting;
+			await (mobileLogin ??= signIn());
+			const {connectAndroid} = await import('./relay.js?v=4');
+			connectAndroid(vm, port);
+			viewer.postMessage({androidReady:true});
+		} catch (error) {
+			viewer.postMessage({error:String(error)});
+		}
+		return;
+	}
 	if (data.type === 'sync') vm?.sync().catch(console.error);
 	if (data.type !== 'archivebox-request' || !port) return;
 	try {
@@ -255,4 +295,10 @@ self.addEventListener('message', async ({ data, ports: [port] }) => {
 	} finally {
 		port.close();
 	}
-});
+}
+
+if ('onconnect' in self) {
+	self.onconnect = ({ports: [port]}) => { port.onmessage = receive; };
+} else {
+	self.onmessage = receive;
+}

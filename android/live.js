@@ -2,6 +2,8 @@ const server = document.getElementById('server');
 const loading = document.querySelector('.loading');
 const startedAt = performance.now();
 const state = {android: {text: 'Preparing browser…'}, server: {status: 'Preparing server…'}};
+const leaving = new AbortController();
+const {signal} = leaving;
 let running;
 let stopped = false;
 let readyServer;
@@ -33,33 +35,39 @@ function render() {
   if (state.android.ready && state.server.ready) loading.hidden = true;
 }
 function failed(error) {
+  if (signal.aborted) return;
   stopped = true;
   console.error(error);
   loading.hidden = false;
   rows.android.status.textContent = `Android · ${error.message || error}`;
   clearInterval(clock);
 }
-let gateway;
 addEventListener('message', ({source, origin, data}) => {
-  if (source !== server.contentWindow || origin !== 'https://vm.archivebox.io') return;
+  if (signal.aborted || source !== server.contentWindow || origin !== 'https://vm.archivebox.io') return;
   if (data?.type === 'archivebox-progress') {
     state.server = {...state.server, ...data};
     if (data.androidReady) { state.server.ready = true; readyServer(); }
     if (data.error) failed(data.error);
     render();
   }
-  if (data?.type === 'archivebox-gateway-ready' && !gateway) {
-    const channel = new MessageChannel();
-    gateway = channel.port1;
-    server.contentWindow.postMessage({type: 'gateway-port'}, origin, [channel.port2]);
-    const moduleURL = new URL('./android.js', import.meta.url);
-    moduleURL.search = new URL(import.meta.url).search;
-    import(moduleURL.href).then(({startAndroid}) => startAndroid(document.getElementById('android'), gateway, data => {
-      state.android = {...data, ready: data.text === 'Ready', measuredAt: Date.now()};
-      render();
-    }, serverReady)).then(result => { running = result; window.archiveboxAndroid = result; }).catch(failed);
-  }
+  if (data?.type === 'archivebox-gateway-ready') gatewayReady();
 });
+let gatewayReady;
+const gatewayAvailable = new Promise(resolve => { gatewayReady = resolve; });
+async function openGateway() {
+  await gatewayAvailable;
+  if (signal.aborted) return;
+  const {port1, port2} = new MessageChannel();
+  server.contentWindow.postMessage({type: 'gateway-port'}, 'https://vm.archivebox.io', [port2]);
+  const moduleURL = new URL('./android.js', import.meta.url);
+  moduleURL.search = new URL(import.meta.url).search;
+  const {startAndroid} = await import(moduleURL.href);
+  running = await startAndroid(document.getElementById('android'), port1, data => {
+    state.android = {...data, ready: data.text === 'Ready', measuredAt: Date.now()};
+    render();
+  }, serverReady, signal);
+  window.archiveboxAndroid = running;
+}
 const clock = setInterval(render, 250);
 render();
 let sample = {frames: 0, at: performance.now()};
@@ -72,39 +80,28 @@ setInterval(() => {
   document.getElementById('performance').textContent = `${fps.toFixed(1)} FPS · tap → first frame ${latency} ms`;
 }, 1000);
 
-// A restored history entry cannot keep using a disk another tab may have
-// imported while it was suspended. Restart it through the ownership gate.
+// The disposable phone snapshot can be replaced immediately. Never steal
+// the Linux collection lock: every viewer stays attached to the same server.
+addEventListener('pagehide', () => leaving.abort(), {once: true});
 addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
-const leaving = new AbortController();
-const closed = new Promise(resolve => addEventListener('pagehide', () => {
+server.src = 'https://vm.archivebox.io/runtime/?android=1';
+navigator.locks.request('kwdisk:android', {steal: true}, () => {
+  signal.throwIfAborted();
+  state.android = {text: 'Connecting to server…'};
+  render();
+  openGateway().catch(failed);
+  return new Promise(resolve => signal.addEventListener('abort', resolve, {once: true}));
+}).catch(error => {
+  if (error.name !== 'AbortError') return failed(error);
+  // Stealing a Web Lock rejects the previous request but does not stop
+  // its worker. Cancel pending restores and detach that worker explicitly.
   leaving.abort();
-  // Destroy the server's browsing context before releasing Android ownership;
-  // a history-cached iframe must not keep the server's writer lock alive.
+  stopped = true;
+  clearInterval(clock);
+  running = window.archiveboxAndroid = null;
   server.remove();
-  resolve();
-}, {once: true}));
-
-try {
-  // Claim Android before starting either VM. Otherwise another Android tab
-  // becomes a server follower without a gateway, silently waiting forever.
-  // Queue on the real lock so closing the owner immediately starts this tab.
-  const boot = async () => {
-    if (leaving.signal.aborted) return;
-    state.android = {text: 'Connecting to server…'};
-    state.server = {status: 'Preparing server…'};
-    render();
-    server.src = 'https://vm.archivebox.io/runtime/?android=1';
-    await closed;
-  };
-  const owned = await navigator.locks.request('kwdisk:android', {ifAvailable: true}, async lock => {
-    if (!lock) return false;
-    await boot();
-    return true;
-  });
-  if (!owned && !leaving.signal.aborted) {
-    state.android = {text: 'Waiting for the other Android tab to close…'};
-    state.server = {status: 'Waiting for Android…'};
-    render();
-    await navigator.locks.request('kwdisk:android', {signal: leaving.signal}, boot);
-  }
-} catch (error) { if (!leaving.signal.aborted) failed(error); }
+  const resume = () => { if (!document.hidden) location.reload(); };
+  document.addEventListener('visibilitychange', resume);
+  addEventListener('focus', resume);
+  addEventListener('pointerdown', resume, {once: true});
+});

@@ -23,15 +23,16 @@ function guestRequest(bridge, request) {
 async function serveArchiveBox(event, url) {
 	const { request } = event;
 	const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-	const bridges = windows.filter((client) => client.url === bridgeURL);
+	// All viewers connect to the same SharedWorker. Prefer the foreground
+	// client so an inactive page never has to wake up to forward HTTP.
+	const bridge = windows.find(client => client.url === bridgeURL || client.url === bridgeURL + '?android=1');
 	const unavailable = (message, retry = false) => {
 		const headers = new Headers({ 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
 		// The VM starts on its own. Keep an early admin navigation waiting for it.
 		if (retry && request.mode === 'navigate' && request.method === 'GET') headers.set('Refresh', '5');
 		return new Response(message, { status: 503, headers });
 	};
-	// Do not route a request to the wrong user's collection if multiple guest tabs are open.
-	if (bridges.length !== 1) {
+	if (!bridge) {
 		if (request.mode === 'navigate' && url.pathname === '/') return Response.redirect(bridgeURL);
 		return unavailable('Connecting to ArchiveBox…', true);
 	}
@@ -49,7 +50,7 @@ async function serveArchiveBox(event, url) {
 	const headers = new Headers(request.headers);
 	if (!safe && !origin) headers.set('Origin', url.origin);
 	if (request.referrer.startsWith(url.origin + '/')) headers.set('Referer', request.referrer);
-	const result = await guestRequest(bridges[0], {
+	const result = await guestRequest(bridge, {
 		path: url.pathname + url.search,
 		method: request.method,
 		headers: [...headers],

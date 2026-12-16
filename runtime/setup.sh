@@ -12,10 +12,14 @@ mkdir -p "$HOME/archivebox"
 cd "$HOME/archivebox"
 
 # The browser reaches guest loopback over vsock. Keep captured scripts off the admin origin.
-export BASE_URL=$1
+# Let ArchiveBox derive absolute URLs from each request. A fixed HTTPS
+# admin_url is unreachable inside Android's private HTTP network.
+export BASE_URL=""
+web_origin=$1
 shift
-host=${BASE_URL#*://}
-export ALLOWED_HOSTS=${host%:*} CSRF_TRUSTED_ORIGINS=$BASE_URL
+host=${web_origin#*://}
+# Both browser HTTPS and the mobile clients' private HTTP sockets reach this process.
+export ALLOWED_HOSTS="${host%:*},live.archivebox.io" CSRF_TRUSTED_ORIGINS="$web_origin,http://live.archivebox.io"
 export SERVER_SECURITY_MODE=safe-onedomain-nojsreplay
 # A cold DevTools page probe in the emulated guest can take longer than on a native CPU.
 export CHROME_PAGE_READY_TIMEOUT_MS=30000

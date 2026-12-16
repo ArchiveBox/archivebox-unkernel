@@ -9,12 +9,10 @@ const speed = document.getElementById('speed');
 const eta = document.getElementById('eta');
 const frame = document.getElementById('admin');
 const retry = document.getElementById('retry');
-const launcher = new URL(location.href);
 let startedAt = Date.now();
 let statusAt = startedAt;
 let downloadETA = 0;
 let downloadProgress;
-let waitingForTab = false;
 const previousStartup = Number(localStorage.getItem('archivebox-live-startup'));
 // A cold start of this image took 99 seconds on the reference Chrome run.
 const expectedStartup = previousStartup > 0 ? previousStartup : 99_000;
@@ -38,9 +36,6 @@ const stepSeconds = new Map([
 ]);
 let attemptedLogin = false;
 let showingAdmin = false;
-let startup;
-let ownerStartup;
-const updates = new BroadcastChannel('archivebox-live');
 const android = new URLSearchParams(location.search).get('android') === '1';
 const androidOrigin = document.referrer.startsWith('https://android.archivebox.io/')
 	? 'https://android.archivebox.io' : 'https://live.archivebox.io';
@@ -56,43 +51,45 @@ function runtimeAsset(path) {
 function showAdmin() {
 	if (showingAdmin) return;
 	showingAdmin = true;
-	const report = startup ? publishStartup : showStartup;
-	report({ status: 'Opening the admin…', statusAt: Date.now() });
-	let loginPage;
-	// The admin may still be fetching assets after Django has rendered a usable document.
-	const poll = setInterval(() => {
-		const doc = frame.contentDocument;
-		if (!doc || doc === loginPage || doc.readyState === 'loading' || doc.URL === 'about:blank') return;
-		const form = doc.querySelector('form:has(input[name="username"]):has(input[name="password"])');
-		if (!attemptedLogin && form) {
-			attemptedLogin = true;
-			loginPage = doc;
-			report({ status: 'Signing in to ArchiveBox…', statusAt: Date.now() });
-			form.elements.username.value = 'demo';
-			form.elements.password.value = 'demo';
-			// Django's own form carries the CSRF token and creates the normal session.
-			form.requestSubmit();
-			return;
-		}
-		if (startup && doc.location.pathname === '/admin/') {
-			localStorage.setItem('archivebox-live-startup', String(Date.now() - startedAt));
-		}
-		clearInterval(poll);
-		clearInterval(clock);
-		frame.hidden = false;
-		loading.hidden = true;
-		// Opening the owner's admin finishes login before other tabs use the
-		// shared session. Polling /admin/ here would render extra Django pages.
-		if (startup) publishStartup({ adminOpened: true });
-	}, 100);
-	frame.src = '/admin/';
+	showStartup({ status: 'Opening the admin…', statusAt: Date.now() });
+	// The web views share the same Django cookie jar. Serialize the initial
+	// login so one form submission cannot invalidate a second tab's CSRF token.
+	const open = () => new Promise(resolve => {
+		let loginPage;
+		// The admin may still be fetching assets after Django has rendered a usable document.
+		const poll = setInterval(() => {
+			const doc = frame.contentDocument;
+			if (!doc || doc === loginPage || doc.readyState === 'loading' || doc.URL === 'about:blank') return;
+			const form = doc.querySelector('form:has(input[name="username"]):has(input[name="password"])');
+			if (!attemptedLogin && form) {
+				attemptedLogin = true;
+				loginPage = doc;
+				showStartup({ status: 'Signing in to ArchiveBox…', statusAt: Date.now() });
+				form.elements.username.value = 'demo';
+				form.elements.password.value = 'demo';
+				// Django's own form carries the CSRF token and creates the normal session.
+				form.requestSubmit();
+				return;
+			}
+			if (doc.location.pathname === '/admin/') {
+				localStorage.setItem('archivebox-live-startup', String(Date.now() - startedAt));
+			}
+			clearInterval(poll);
+			clearInterval(clock);
+			frame.hidden = false;
+			loading.hidden = true;
+			resolve();
+		}, 100);
+		frame.src = '/admin/';
+	});
+	if (navigator.locks) navigator.locks.request('archivebox-login', open).catch(failed);
+	else open();
 }
 
 function showStartup(data) {
 	// Forward initial phases and shared-owner updates as well as worker downloads.
 	if (android) parent.postMessage({type:'archivebox-progress', ...data}, androidOrigin);
 	if (data.error) return failed(data.error);
-	if (data.waitingForTab != null) waitingForTab = data.waitingForTab;
 	if (data.startedAt) startedAt = data.startedAt;
 	if (data.status && status.textContent !== data.status) {
 		status.textContent = data.status;
@@ -105,7 +102,7 @@ function showStartup(data) {
 		if (data.total) downloadProgress = data.loaded / data.total;
 	}
 	showTiming();
-	if (!android && (startup ? data.ready : data.adminOpened)) showAdmin();
+	if (!android && data.ready) showAdmin();
 }
 
 function showTiming() {
@@ -113,15 +110,6 @@ function showTiming() {
 	const stepElapsed = Math.max(0, (now - statusAt) / 1000);
 	elapsed.textContent = `${Math.floor(stepElapsed)} s`;
 
-	// The user controls when another tab closes. A time-based estimate here
-	// would suggest that startup can progress while the disk is locked.
-	if (waitingForTab) {
-		progress.removeAttribute('value');
-		progressLabel.textContent = 'Waiting for the other tab';
-		percent.textContent = '';
-		eta.textContent = '—';
-		return;
-	}
 	const downloading = downloadProgress < 1;
 	const stepEstimate = stepSeconds.get(status.textContent) ?? 30;
 	const fraction = stepElapsed / stepEstimate;
@@ -137,33 +125,18 @@ function showTiming() {
 	eta.textContent = remaining > 0 ? `~${Math.ceil(remaining / 1000)} s` : '—';
 }
 
-function publishStartup(data) {
-	startup = { ...startup, ...data };
-	updates.postMessage(startup);
-	showStartup(data);
-}
-
-updates.addEventListener('message', ({ data }) => {
-	if (data === 'startup') {
-		if (startup) updates.postMessage(startup);
-	} else if (!startup && !android) {
-		ownerStartup = data;
-		// An Android owner proxies raw phone requests. Its private HTTP
-		// host cannot serve a Linux tab's HTTPS admin while it owns the disk.
-		if (data.android && !android) {
-			showStartup({ waitingForTab: true, status: 'Waiting for the Android tab to close…' });
-			return;
-		}
-		showStartup(data);
-	}
-});
-
 async function start() {
-	publishStartup({ android, waitingForTab: false, startedAt: Date.now(), status: 'Preparing the virtual machine…', statusAt: Date.now(), adminOpened: false });
+	showStartup({status: 'Preparing the virtual machine…'});
 	await navigator.serviceWorker.register(runtimeAsset('./sw.js'), { scope: '/', updateViaCache: 'none' });
 	await navigator.serviceWorker.ready;
-	const worker = new Worker(runtimeAsset('./kernel.js'), { type: 'module', name: 'unkernel' });
-	worker.addEventListener('error', event => failed(event.message));
+	// Use one stable URL across image refreshes. An open collection continues
+	// reading its original immutable image until the last client disconnects.
+	const url = new URL('./kernel.js?v=shared4', import.meta.url);
+	const options = {type: 'module', name: 'archivebox-live'};
+	const shared = typeof SharedWorker === 'function';
+	const owner = shared ? new SharedWorker(url, options) : new Worker(url, options);
+	const worker = shared ? owner.port : owner;
+	owner.addEventListener('error', event => failed(event.message));
 	if (android) {
 		addEventListener('message', ({source, origin, data, ports}) => {
 			if (source !== parent || origin !== androidOrigin || data?.type !== 'gateway-port' || !ports[0]) return;
@@ -181,13 +154,15 @@ async function start() {
 			if (parent !== window) parent.postMessage(data, 'https://live.archivebox.io', ports);
 			return;
 		}
-		publishStartup(data);
+		showStartup(data);
 	});
 	document.addEventListener('visibilitychange', () => {
 		if (document.hidden) worker.postMessage({ type: 'sync' });
 	});
-	worker.postMessage({ type: 'boot', android });
-	return new Promise(() => {});
+	if (shared) worker.start();
+	worker.postMessage({ type: 'boot' });
+	addEventListener('pagehide', () => worker.postMessage({type:'detach'}), {once:true});
+	addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
 }
 
 function size(bytes) {
@@ -204,48 +179,4 @@ function failed(error) {
 	retry.hidden = false;
 }
 
-async function follow() {
-	showStartup({ status: 'Waiting for ArchiveBox…', statusAt: Date.now() });
-	updates.postMessage('startup');
-	while (!showingAdmin) {
-		await new Promise(resolve => setTimeout(resolve, 1500));
-		const reopening = await navigator.locks.request('archivebox-live', { ifAvailable: true }, lock => {
-			if (!lock || showingAdmin) return false;
-			launcher.searchParams.delete('watch');
-			location.replace(launcher);
-			return true;
-		});
-		if (reopening) return;
-		// A VM in a tab opened before this deploy cannot announce the completed login.
-		// Check its shared session without following a redirect to the sign-in form.
-		if (!showingAdmin && ownerStartup?.ready && ownerStartup.adminOpened == null) {
-			const response = await fetch('/admin/', {
-				method: 'HEAD',
-				redirect: 'manual',
-			}).catch(() => null);
-			if (response?.ok) showAdmin();
-		}
-	}
-}
-
-// A single tab writes to this browser's data disk. Another tab can use its admin.
-if (navigator.locks && launcher.searchParams.has('watch')) {
-	follow().catch(failed);
-} else if (navigator.locks) {
-	navigator.locks.request('archivebox-live', { ifAvailable: true }, lock => {
-		if (lock) {
-			history.replaceState(null, '', './');
-			return start();
-		}
-		if (android) {
-			// A follower never gets a gateway port. Wait for ownership
-			// without replacing the Android URL or opening a second writer.
-			showStartup({ waitingForTab: true, status: 'Waiting for the Linux tab to close…' });
-			return navigator.locks.request('archivebox-live', start);
-		}
-		// The service worker sees the document's original URL after replaceState.
-		// Navigate so only the VM owner's document is selected to proxy requests.
-		launcher.searchParams.set('watch', '1');
-		location.replace(launcher);
-	}).catch(failed);
-} else start().catch(failed);
+start().catch(failed);
