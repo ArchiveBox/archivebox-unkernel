@@ -71,7 +71,7 @@ async function openGateway() {
 const clock = setInterval(render, 250);
 render();
 let sample = {frames: 0, at: performance.now()};
-setInterval(() => {
+const performanceClock = setInterval(() => {
   if (!running) return;
   const {perf} = running, now = performance.now();
   const fps = (perf.frames - sample.frames) * 1000 / (now - sample.at);
@@ -98,10 +98,14 @@ navigator.locks.request('kwdisk:android', {steal: true}, () => {
   leaving.abort();
   stopped = true;
   clearInterval(clock);
+  clearInterval(performanceClock);
   running = window.archiveboxAndroid = null;
   server.remove();
-  const resume = () => { if (!document.hidden) location.reload(); };
-  document.addEventListener('visibilitychange', resume);
-  addEventListener('focus', resume);
-  addEventListener('pointerdown', resume, {once: true});
+  // Returning to a displaced tab must not take the phone back by itself.
+  const resume = document.createElement('button');
+  resume.type = 'button';
+  resume.textContent = 'Resume here';
+  resume.addEventListener('click', () => location.reload(), {once: true});
+  loading.replaceChildren('(another tab took over)', resume);
+  loading.hidden = false;
 });

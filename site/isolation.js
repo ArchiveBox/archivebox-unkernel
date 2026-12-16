@@ -5,7 +5,10 @@ self.addEventListener('fetch', event => {
 	// Applying it only to navigation makes Chromium reject the Android worker.
 	if (new URL(event.request.url).origin !== self.location.origin) return;
 	event.respondWith((async () => {
-		const response = await fetch(event.request);
+		// Revalidate the HTML that selects the versioned scripts on each visit.
+		const response = event.request.mode === 'navigate'
+			? await fetch(event.request, {cache: 'no-cache'})
+			: await fetch(event.request);
 		const headers = new Headers(response.headers);
 		const origin = 'https://vm.archivebox.io';
 		headers.set('Cross-Origin-Opener-Policy', 'same-origin');
