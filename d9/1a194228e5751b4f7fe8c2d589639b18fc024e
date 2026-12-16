@@ -1,0 +1,31 @@
+android/android.js
+  s_a385c0da60da94::t_27a7f8743cc781 15-16,45,96-102,108,112
+android/live.js
+  s_a385c0da60da94::t_078e6dc572a3ac 5-6,38,46,53,55-70,83-85,87-97,99-101,103-107
+runtime/index.html
+  s_a385c0da60da94::t_3baa83cb85452a 8
+runtime/kernel.js
+  s_a385c0da60da94::t_6baeaa0bf2a317 8-16,20,102,112,120,124,149,154,176,199,219-280,298-304
+runtime/live.js
+  s_a385c0da60da94::t_72e63a7cd08fa7 54-86,105,129,132-139,157,162-165,182
+runtime/setup.sh
+  s_a385c0da60da94::t_e0894278ae2c9c 15-18,20-22
+runtime/sw.js
+  s_a385c0da60da94::t_653d94a779b1c5 26-28,35,53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d91a194228e5751b4f7fe8c2d589639b18fc024e",
+  "prompts": {},
+  "sessions": {
+    "s_a385c0da60da94": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27a3d-1db2-7300-8185-846d1644b58a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
