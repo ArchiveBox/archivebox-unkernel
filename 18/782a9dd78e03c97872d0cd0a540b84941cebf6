@@ -1,0 +1,19 @@
+build-site.mjs
+  s_9c7265c634e212::t_3f657167a6023b 12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "18782a9dd78e03c97872d0cd0a540b84941cebf6",
+  "prompts": {},
+  "sessions": {
+    "s_9c7265c634e212": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27dc4-a70d-7623-9d87-9315a551f001",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
