@@ -14,6 +14,7 @@ let startedAt = Date.now();
 let statusAt = startedAt;
 let downloadETA = 0;
 let downloadProgress;
+let waitingForTab = false;
 const previousStartup = Number(localStorage.getItem('archivebox-live-startup'));
 // A cold start of this image took 99 seconds on the reference Chrome run.
 const expectedStartup = previousStartup > 0 ? previousStartup : 99_000;
@@ -91,6 +92,7 @@ function showStartup(data) {
 	// Forward initial phases and shared-owner updates as well as worker downloads.
 	if (android) parent.postMessage({type:'archivebox-progress', ...data}, androidOrigin);
 	if (data.error) return failed(data.error);
+	if (data.waitingForTab != null) waitingForTab = data.waitingForTab;
 	if (data.startedAt) startedAt = data.startedAt;
 	if (data.status && status.textContent !== data.status) {
 		status.textContent = data.status;
@@ -111,6 +113,15 @@ function showTiming() {
 	const stepElapsed = Math.max(0, (now - statusAt) / 1000);
 	elapsed.textContent = `${Math.floor(stepElapsed)} s`;
 
+	// The user controls when another tab closes. A time-based estimate here
+	// would suggest that startup can progress while the disk is locked.
+	if (waitingForTab) {
+		progress.removeAttribute('value');
+		progressLabel.textContent = 'Waiting for the other tab';
+		percent.textContent = '';
+		eta.textContent = '—';
+		return;
+	}
 	const downloading = downloadProgress < 1;
 	const stepEstimate = stepSeconds.get(status.textContent) ?? 30;
 	const fraction = stepElapsed / stepEstimate;
@@ -140,7 +151,7 @@ updates.addEventListener('message', ({ data }) => {
 		// An Android owner proxies raw phone requests. Its private HTTP
 		// host cannot serve a Linux tab's HTTPS admin while it owns the disk.
 		if (data.android && !android) {
-			showStartup({ status: 'Waiting for the Android tab to close…' });
+			showStartup({ waitingForTab: true, status: 'Waiting for the Android tab to close…' });
 			return;
 		}
 		showStartup(data);
@@ -148,7 +159,7 @@ updates.addEventListener('message', ({ data }) => {
 });
 
 async function start() {
-	publishStartup({ android, startedAt: Date.now(), status: 'Preparing the virtual machine…', statusAt: Date.now(), adminOpened: false });
+	publishStartup({ android, waitingForTab: false, startedAt: Date.now(), status: 'Preparing the virtual machine…', statusAt: Date.now(), adminOpened: false });
 	await navigator.serviceWorker.register(runtimeAsset('./sw.js'), { scope: '/', updateViaCache: 'none' });
 	await navigator.serviceWorker.ready;
 	const worker = new Worker(runtimeAsset('./kernel.js'), { type: 'module', name: 'unkernel' });
@@ -225,7 +236,7 @@ if (navigator.locks && launcher.searchParams.has('watch')) {
 		if (android) {
 			// A follower never gets a gateway port. Wait for ownership
 			// without replacing the Android URL or opening a second writer.
-			showStartup({ status: 'Waiting for the Linux tab to close…' });
+			showStartup({ waitingForTab: true, status: 'Waiting for the Linux tab to close…' });
 			return navigator.locks.request('archivebox-live', start);
 		}
 		// The service worker sees the document's original URL after replaceState.
