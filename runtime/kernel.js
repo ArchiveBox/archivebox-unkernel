@@ -307,7 +307,9 @@ async function boot() {
 				// createKernel checks the kernel build, CPUs, mounts, image,
 				// collection identity and generation before resuming the guest.
 				vm = await createKernel({...options, restore, onProgress: undefined});
-				process = await vm.attach(restore.ttys[0]);
+				// Replaying the previous boot's terminal would show startup
+				// milestones again while the web server is already running.
+				process = await vm.attach(restore.ttys[0], {replay: false});
 				savedGeneration = restore.disks[1].gen;
 			} catch (error) {
 				console.warn('Resuming Linux snapshot', error);
@@ -347,7 +349,6 @@ async function boot() {
 			}
 		} })).catch(console.error);
 		await Promise.race([waitForAdmin(), process.ended.then(() => { throw new Error('The ArchiveBox server exited'); })]);
-		completed = 3;
 		completed = 4;
 		reportStatus('Connecting to ArchiveBox…');
 		// Crawls keep writing after the HTTP request has returned. Flush
