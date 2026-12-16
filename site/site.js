@@ -28,3 +28,14 @@ if (device && ['linux', 'phone'].includes(device.id)) {
     device.hidden = true;
   });
 }
+
+// Only a window can own the WebRTC connections. Keep the service workers
+// independent so loss of peer discovery cannot interrupt either VM.
+if (location.origin === 'https://live.archivebox.io' && window.RTCPeerConnection && !navigator.connection?.saveData) {
+  const torrents = import('./torrents.js').catch(console.warn);
+  addEventListener('message', async ({origin, source, data, ports}) => {
+    if (origin !== 'https://vm.archivebox.io' || source !== device?.querySelector('iframe')?.contentWindow ||
+        data?.type !== 'image-port' || !ports[0]) return;
+    await (await torrents)?.linux(ports[0], data.version);
+  });
+}

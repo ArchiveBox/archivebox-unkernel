@@ -21,6 +21,8 @@ export async function startAndroid(canvas, port, progress, serverReady) {
   Object.assign(config, await (await fetch(new URL('runtime.json', base))).json());
   const manifest = await (await fetch(new URL('manifest.json', base))).json();
   const cache = await caches.open('archivebox-wasmdroid-v1');
+  const torrents = location.origin === 'https://live.archivebox.io' && window.RTCPeerConnection && !navigator.connection?.saveData
+    ? import(new URL('../torrents.js', import.meta.url).href).catch(console.warn) : null;
   const files = [config.kernel, manifest.snapshot, manifest.data, config.distro.front, config.apk];
   const total = files.reduce((n, f) => n + f.size, 0);
   let loaded = 0, transferred = 0;
@@ -31,15 +33,46 @@ export async function startAndroid(canvas, port, progress, serverReady) {
     const key = `${url}?sha256=${file.sha256}`;
     let response = await cache.match(key);
     if (response) { loaded += file.size; report(); return response; }
+    // Keep HTTPS flowing until verified peers have supplied the entire
+    // remaining suffix. Breaking the stream cancels the outstanding request.
+    const pieceLength = 256 * 1024;
+    const tail = new Map();
+    let remaining = file.size;
+    torrents?.then(module => module?.download(key, (index, bytes) => {
+      tail.set(index, bytes);
+      while (remaining && tail.has(Math.floor((remaining - 1) / pieceLength))) {
+        remaining -= tail.get(Math.floor((remaining - 1) / pieceLength)).length;
+      }
+    })).catch(console.warn);
     const incoming = await fetch(url, range ? {headers: {Range: `bytes=0-${file.size - 1}`}} : {});
     if (!incoming.ok || (range && incoming.status !== 206)) throw new Error(`Android download failed: ${incoming.status}`);
     const chunks = [];
-    for await (const chunk of incoming.body) { chunks.push(chunk); loaded += chunk.length; transferred += chunk.length; report(); }
+    let offset = 0;
+    for await (const chunk of incoming.body) {
+      chunks.push(chunk);
+      offset += chunk.length;
+      loaded += chunk.length;
+      transferred += chunk.length;
+      if (offset >= remaining && offset < file.size) {
+        const fromPeers = file.size - offset;
+        while (offset < file.size) {
+          const piece = tail.get(Math.floor(offset / pieceLength)).subarray(offset % pieceLength);
+          chunks.push(piece);
+          offset += piece.length;
+        }
+        transferred += fromPeers;
+        loaded += fromPeers;
+        report();
+        break;
+      }
+      report();
+    }
     const bytes = new Uint8Array(await new Blob(chunks).arrayBuffer());
     if (bytes.length !== file.size) throw new Error('Android download was incomplete');
     await checked(bytes, file.sha256);
     response = new Response(bytes);
     await cache.put(key, response.clone());
+    torrents?.then(module => module?.cached(key)).catch(console.warn);
     return response;
   }
   report();

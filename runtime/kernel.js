@@ -76,6 +76,30 @@ async function openGuestImage() {
 	return { plan, image, index };
 }
 
+// WebTorrent pieces follow the startup plan, not filesystem order. Fill
+// only missing read-only blocks, leaving all in-flight HTTP reads alone.
+function shareStartup(distro, plan, prefetch) {
+	const blocks = [];
+	for (const [start, end] of plan.ranges) {
+		for (let pos = start; pos < end; pos += distro.chunkSize) blocks.push(pos / distro.chunkSize);
+	}
+	const {port1, port2} = new MessageChannel();
+	port1.onmessage = ({data}) => {
+		if (data.cache) {
+			prefetch.then(() => {
+				if (!blocks.every(block => distro.chunks.has(block))) return;
+				port1.postMessage(new Blob(blocks.map(block => distro.chunks.get(block))));
+			}).catch(console.warn);
+			return;
+		}
+		const block = blocks[data.index];
+		if (block === undefined || distro.chunks.has(block) || distro.pending.has(block)) return;
+		if (data.bytes?.length !== distro.chunkSize) return;
+		distro.chunks.set(block, data.bytes);
+	};
+	postMessage({type: 'image-port', version: plan.version}, [port2]);
+}
+
 async function boot() {
 	let slot = performance.now();
 	let bytes = 0;
@@ -117,7 +141,9 @@ async function boot() {
 			}
 		}
 		startupBytes = [...startupChunks.values()].reduce((total, size) => total + size, 0);
-		prefetchStartup(distro, plan.ranges).catch(console.warn);
+		const prefetch = prefetchStartup(distro, plan.ranges);
+		prefetch.catch(console.warn);
+		shareStartup(distro, plan, prefetch);
 		report();
 		vm = await createKernel({
 			kernel,

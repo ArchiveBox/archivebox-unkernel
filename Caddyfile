@@ -25,6 +25,11 @@
 	header /runtime/android/* Access-Control-Allow-Origin "*"
 	header /runtime/android/* Access-Control-Expose-Headers "Content-Length, Content-Range, Accept-Ranges"
 
+	@torrent path /runtime/tracker /runtime/torrents
+	handle @torrent {
+		reverse_proxy 127.0.0.1:8129
+	}
+
 	handle /runtime/wisp/ {
 		reverse_proxy 127.0.0.1:8128
 	}

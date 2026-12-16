@@ -176,7 +176,11 @@ async function start() {
 			worker.postMessage(data, ports);
 		}
 	});
-	worker.addEventListener('message', ({ data }) => {
+	worker.addEventListener('message', ({ data, ports }) => {
+		if (data.type === 'image-port') {
+			if (parent !== window) parent.postMessage(data, 'https://live.archivebox.io', ports);
+			return;
+		}
 		publishStartup(data);
 	});
 	document.addEventListener('visibilitychange', () => {

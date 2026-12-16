@@ -5,6 +5,7 @@
 		"start": "node ethernet.js"
 	},
 	"dependencies": {
+		"bencode": "4.0.0",
 		"ws": "8.23.0"
 	},
 	"devDependencies": {

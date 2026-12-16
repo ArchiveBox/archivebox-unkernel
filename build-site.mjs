@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import fs from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {buildLive} from './android/build-live.mjs';
@@ -21,7 +22,16 @@ async function page(path, title, content) {
 const symbol = (os, icon) => `<span class="symbol ${os}"><img src="__SITE_BASE__icons/${icon}.svg" alt=""></span>`;
 await fs.rm(output, {recursive: true, force: true});
 await fs.cp('site/icons', output + '/icons', {recursive: true});
-for (const file of ['live.css', 'site.js']) await fs.copyFile('site/' + file, output + '/' + file);
+for (const file of ['live.css', 'site.js', 'torrents.js']) await fs.copyFile('site/' + file, output + '/' + file);
+// Ship the pinned browser bundle locally so boot never depends on a CDN.
+for (const [file, name, digest] of [
+  ['dist/webtorrent.min.js', 'webtorrent.min.js', 'db4dca98cd135c732eeffdede3cf5f8febd0585a0eba4dc4d1effa1b901f4c3d'],
+  ['LICENSE', 'WebTorrent-LICENSE', '821ea8b64b4994190b94bd629bbd897ba39cd25f7fb9747b70eec61f73dee44a'],
+]) {
+  const bytes = await (await fetch('https://cdn.jsdelivr.net/npm/webtorrent@3.0.21/' + file)).arrayBuffer();
+  if (createHash('sha256').update(Buffer.from(bytes)).digest('hex') !== digest) throw Error('WebTorrent checksum mismatch');
+  await fs.writeFile(output + '/' + name, Buffer.from(bytes));
+}
 await page('', 'ArchiveBox Live Demos', `<!-- ARCHIVEBOX:HEADER -->
   <main class="picker">
     <h1>ArchiveBox Live Demos</h1>
