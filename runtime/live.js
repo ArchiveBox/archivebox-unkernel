@@ -135,14 +135,20 @@ function publishStartup(data) {
 updates.addEventListener('message', ({ data }) => {
 	if (data === 'startup') {
 		if (startup) updates.postMessage(startup);
-	} else if (!startup) {
+	} else if (!startup && !android) {
 		ownerStartup = data;
+		// An Android owner proxies raw phone requests. Its private HTTP
+		// host cannot serve a Linux tab's HTTPS admin while it owns the disk.
+		if (data.android && !android) {
+			showStartup({ status: 'Waiting for the Android tab to close…' });
+			return;
+		}
 		showStartup(data);
 	}
 });
 
 async function start() {
-	publishStartup({ startedAt: Date.now(), status: 'Preparing the virtual machine…', statusAt: Date.now(), adminOpened: false });
+	publishStartup({ android, startedAt: Date.now(), status: 'Preparing the virtual machine…', statusAt: Date.now(), adminOpened: false });
 	await navigator.serviceWorker.register(runtimeAsset('./sw.js'), { scope: '/', updateViaCache: 'none' });
 	await navigator.serviceWorker.ready;
 	const worker = new Worker(runtimeAsset('./kernel.js'), { type: 'module', name: 'unkernel' });
@@ -215,6 +221,12 @@ if (navigator.locks && launcher.searchParams.has('watch')) {
 		if (lock) {
 			history.replaceState(null, '', './');
 			return start();
+		}
+		if (android) {
+			// A follower never gets a gateway port. Wait for ownership
+			// without replacing the Android URL or opening a second writer.
+			showStartup({ status: 'Waiting for the Linux tab to close…' });
+			return navigator.locks.request('archivebox-live', start);
 		}
 		// The service worker sees the document's original URL after replaceState.
 		// Navigate so only the VM owner's document is selected to proxy requests.

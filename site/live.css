@@ -57,3 +57,12 @@ pre { overflow: auto; max-height: 260px; font-size: 12px }
 /* Touch positions use the canvas bounds. Keep those bounds on the display
    when the phone is centered against the black fullscreen background. */
 .phone:fullscreen #android { inset: 0; margin: auto; width: min(100vw, 45dvh); height: min(100dvh, 222.22222vw) }
+
+/* Align the WebGPU display with the input canvas underneath it. */
+#gpuscreen { pointer-events: none }
+#macos canvas { margin: auto; width: min(100%, calc((100dvh - 224px) * 4 / 3)); height: auto; aspect-ratio: 4 / 3 }
+#macos:fullscreen canvas { width: min(100vw, 133.3333dvh) }
+#ios:has(iframe:not([hidden]))::after { display: none }
+@media (max-width: 620px) {
+  #macos canvas { width: 100% }
+}

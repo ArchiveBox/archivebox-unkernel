@@ -33,10 +33,31 @@ if (device && ['linux', 'phone', 'macos'].includes(device.id)) {
     device.hidden = true;
   });
 }
-document.querySelector('#connect')?.addEventListener('click', () => {
-  // Only contact a local viewer when the user explicitly requests it.
+const connect = document.querySelector('#connect');
+connect?.addEventListener('click', () => {
+  // Only contact the local viewer after an explicit click. The iframe load
+  // event also fires on network failure, so wait for the panel itself.
   const panel = document.createElement('iframe');
+  const connection = document.querySelector('#connection');
   panel.title = 'iDroid';
+  panel.allow = 'loopback-network http://127.0.0.1:8080';
   panel.src = 'http://127.0.0.1:8080/';
-  device.replaceChildren(panel);
+  panel.hidden = true;
+  connect.disabled = true;
+  connection.textContent = 'Connecting to iDroid…';
+  const timeout = setTimeout(() => {
+    connect.disabled = false;
+    connection.textContent = 'Start iDroid and allow access to the local viewer, then reconnect.';
+  }, 8000);
+  function ready(event) {
+    if (event.source !== panel.contentWindow || event.origin !== 'http://127.0.0.1:8080' || event.data !== 'idroid-ready') return;
+    clearTimeout(timeout);
+    window.removeEventListener('message', ready);
+    panel.hidden = false;
+    device.replaceChildren(panel);
+  }
+  window.addEventListener('message', ready);
+  device.querySelector('iframe')?.remove();
+  device.append(panel);
+  connect.addEventListener('click', () => window.removeEventListener('message', ready), {once: true});
 });

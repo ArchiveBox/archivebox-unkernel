@@ -47,9 +47,9 @@ const views = {
       <strong>ArchiveBox for iOS</strong>
       <p>Run <a href="start.sh" download>start.sh</a> on an Apple silicon Mac with Docker, Xcode 27, Node and pnpm. The first boot downloads about 11 GB. Then connect to the local viewer.</p>
       <button id="connect">Connect to iDroid</button>
-      <small>127.0.0.1:8080</small>
+      <small role="status" id="connection"></small>
       <a href="https://testflight.apple.com/join/wUG6DS6z">Try on iPhone ↗</a>
-    </div>`, `<a href="https://github.com/tiann/iDroid#running-in-docker">iDroid ↗</a><a href="https://app.archivebox.io/">ArchiveBox for iOS ↗</a>`],
+    </div>`, `<a href="http://127.0.0.1:8080/" target="_blank" rel="noopener noreferrer">Open local viewer ↗</a><a href="https://github.com/tiann/iDroid#running-in-docker">iDroid ↗</a><a href="https://app.archivebox.io/">ArchiveBox for iOS ↗</a>`],
   macos: [`<canvas id="screen" width="1024" height="768" tabindex="0" aria-label="macOS desktop"></canvas>
     <div class="loading">
       <img src="../icons/icon.png" width="56" height="56" alt="">
@@ -87,7 +87,13 @@ for (const alias of ['server', 'runtime']) {
       location.replace('../linux/');
     </script><noscript><meta http-equiv="refresh" content="0;url=../linux/"></noscript><a href="../linux/">ArchiveBox Server</a>`);
 }
-await fs.copyFile('ios/start.sh', output + '/ios/start.sh');
+// The download is self-contained so the user can run it from any directory.
+const ios = await fs.readFile('ios/start.sh', 'utf8');
+const prepare = await fs.readFile('ios/prepare.mjs', 'utf8');
+await fs.writeFile(output + '/ios/start.sh', ios.replace('node "$scripts/prepare.mjs"', () =>
+  `node --input-type=module <<'PREPARE'
+${prepare}
+PREPARE`));
 await buildLive(process.cwd(), output);
 await fs.copyFile('android/live.js', output + '/android/live.js');
 execFileSync('bash', ['macos/build.sh'], {stdio: 'inherit'});

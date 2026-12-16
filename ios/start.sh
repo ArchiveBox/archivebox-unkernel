@@ -2,6 +2,7 @@
 # Run on Apple silicon with Docker, Xcode 27, Node and pnpm. The iOS filesystem
 # stays in a named Docker volume, so subsequent starts can reuse the download.
 set -euo pipefail
+scripts=$(cd "$(dirname "$0")" && pwd)
 work="${IDROID_HOME:-$HOME/Library/Caches/ArchiveBox/iDroid}"
 revision=c81713642c46ec04802ed4d4d92f29d700ec1a87
 mkdir -p "$work"
@@ -48,6 +49,7 @@ cd "$src"
 sed -i '' '/^# Install optional guest components/r docker/archivebox.sh
 ' "$src/docker/entrypoint.sh"
 grep -q iDroidInbox docker/entrypoint.sh
+node "$scripts/prepare.mjs"
 docker build --platform linux/arm64 -t archivebox-idroid .
 docker run --rm --platform linux/arm64 --security-opt seccomp=unconfined \
   -p 127.0.0.1:8080:8080 -v archivebox-idroid:/data \
