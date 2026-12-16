@@ -15,7 +15,7 @@ function join(image, blob, receive) {
     chunkLength: pieceLength,
     get(index, options, callback) {
       if (typeof options === 'function') { callback = options; options = {}; }
-      const {offset = 0, length = pieceLength} = options;
+      const {offset = 0, length = pieceLength} = options ?? {};
       const start = index * pieceLength + offset;
       if (blob) {
         blob.slice(start, start + length).arrayBuffer().then(bytes => callback(null, new Uint8Array(bytes)), callback);
