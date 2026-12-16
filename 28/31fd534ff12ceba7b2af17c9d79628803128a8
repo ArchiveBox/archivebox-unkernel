@@ -1,0 +1,109 @@
+.dockerignore
+  s_a385c0da60da94::t_58c3b01f19ed4e 7-8
+.github/pages/base/chrome.css
+  s_a385c0da60da94::t_307c1a5c5b292c 1-158
+.github/pages/base/chrome.js
+  s_a385c0da60da94::t_8e2a19381c0ec5 1-28
+.github/pages/base/footer-end.html
+  s_a385c0da60da94::t_14963371a7cdc7 1-12
+.github/pages/base/footer-start.html
+  s_a385c0da60da94::t_2a2fec69889c6a 1-13
+.github/pages/base/header.html
+  s_a385c0da60da94::t_821809aee89c67 1-25
+.github/pages/marquee.py
+  s_a385c0da60da94::t_7efab038ee7e1c 1-92
+.github/pages/nav.html
+  s_a385c0da60da94::t_efcbe368bddc10 1-3
+.github/pages/site.json
+  s_a385c0da60da94::t_f8f14fd6ad7acf 1-5
+.github/pages/site.py
+  s_a385c0da60da94::t_e7a7f51e10c829 1-215
+.github/workflows/pages.yml
+  s_aede334107d1c1::t_cd53cf8c8bd689 1-47
+.github/workflows/release-live.yml
+  s_a385c0da60da94::t_7031a8a0ecd5ea 4-6
+.gitignore
+  s_aede334107d1c1::t_584e86d0f15f08 7-10
+Caddyfile
+  s_a385c0da60da94::t_9f50523e7edb6e 12,15-22
+android/android.js
+  s_a385c0da60da94::t_445e0f99aeca81 1-178
+android/build-live.mjs
+  s_a385c0da60da94::t_53d8810107498f 1-39
+android/live.js
+  s_a385c0da60da94::t_9feef83e5673b9 1-110
+android/network.js
+  s_a385c0da60da94::t_fc4fd150d49135 1-51
+android/profile.json
+  s_a385c0da60da94::t_76c4e8c77d9f8a 1-6
+android/worker.js
+  s_a385c0da60da94::t_ff65c2d1eee4f6 1-21
+build-site.mjs
+  s_a385c0da60da94::t_584a50ad748730 1-94
+compose.yaml
+  s_a385c0da60da94::t_98409596ecdec2 9
+ethernet.js
+  s_a385c0da60da94::t_cdaa9ff4ef1eab 48
+ios/start.sh
+  s_aede334107d1c1::t_77984e8d3b0eb4 1-56
+macos/build.sh
+  s_a385c0da60da94::t_938dba56d73094 1-22
+macos/checksums.txt
+  s_a385c0da60da94::t_cfed10a5c2161d 1-14
+macos/live.js
+  s_a385c0da60da94::t_ff7effeb1d9e98 1-60
+macos/make-disk.sh
+  s_a385c0da60da94::t_148eb7a1dc12d7 1-35
+runtime/index.html
+  s_a385c0da60da94::t_d0c461a87eb749 8
+runtime/live.js
+  s_a385c0da60da94::t_111e6d22a266ca 44-45
+runtime/sw.js
+  s_a385c0da60da94::t_2b95aaede171f9 65
+site/icons/LICENSE.txt
+  s_a385c0da60da94::t_31d9cb829ba46b 1-165
+site/icons/android.svg
+  s_a385c0da60da94::t_afdaa5a555c363 1
+site/icons/apple.svg
+  s_a385c0da60da94::t_9b2adddc532a10 1
+site/icons/linux.svg
+  s_a385c0da60da94::t_0ad1122747764d 1
+site/icons/phone.svg
+  s_a385c0da60da94::t_98cdfb5404b956 1
+site/icons/windows.svg
+  s_a385c0da60da94::t_c079054fd535fc 1
+site/isolation.js
+  s_a385c0da60da94::t_c65b02920fa96f 1-16
+site/live.css
+  s_a385c0da60da94::t_c2370cf21749d2 1-56
+site/site.js
+  s_a385c0da60da94::t_16afc6f724711c 1-42
+site/template.html
+  s_a385c0da60da94::t_9aa0dd7df85ba8 1-28
+wisp.js
+  s_a385c0da60da94::t_1d90733a73b6b3 17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2831fd534ff12ceba7b2af17c9d79628803128a8",
+  "prompts": {},
+  "sessions": {
+    "s_a385c0da60da94": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27a3d-1db2-7300-8185-846d1644b58a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    },
+    "s_aede334107d1c1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27305-d3d7-7381-88da-f001ac97ba6c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
