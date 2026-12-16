@@ -1,0 +1,45 @@
+.github/workflows/pages.yml
+  s_a385c0da60da94::t_9136c7b54f104b 6-8,14,33-34
+android/android.js
+  s_14a81addcc3034::t_13d4aca2972c0a 19,24,30,57,64,110-119
+android/build-live.mjs
+  s_a385c0da60da94::t_b8348e8b01648f 17-40
+build-site.mjs
+  s_a385c0da60da94::t_3cc3b7f5a9b383 44,48,57,92
+macos/build.sh
+  s_a385c0da60da94::t_54860279a7cecf 15-21,25-26
+macos/live.js
+  s_a385c0da60da94::t_0aa2ea2e640dc8 1,21-24
+runtime/http.js
+  s_a385c0da60da94::t_06b06bde8ae317 30-35,42
+runtime/index.html
+  s_a385c0da60da94::t_68e290ea469fcc 8
+runtime/kernel.js
+  s_a385c0da60da94::t_ce226db66c923f 2,148-149,174
+site/live.css
+  s_14a81addcc3034::t_069db5fb770840 57-59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dba2282eb11472f9acf42bf0758c4a07bb8a1252",
+  "prompts": {},
+  "sessions": {
+    "s_14a81addcc3034": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a272da-a93e-7a50-9678-5a975c6579ff",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    },
+    "s_a385c0da60da94": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27a3d-1db2-7300-8185-846d1644b58a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
