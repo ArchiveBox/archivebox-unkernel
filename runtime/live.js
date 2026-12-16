@@ -21,7 +21,7 @@ const expectedStartup = previousStartup > 0 ? previousStartup : 99_000;
 const stepSeconds = new Map([
 	['Preparing the virtual machine…', 5],
 	['Downloading the virtual machine…', 10],
-	['Compiling the Linux kernel…', 5],
+	['Loading Linux kernel in WASM…', 5],
 	['Starting the virtual machine…', 5],
 	['Booting Linux…', 10],
 	['Waiting for Linux to accept commands…', 30],
@@ -131,7 +131,7 @@ async function start() {
 	await navigator.serviceWorker.ready;
 	// Use one stable URL across image refreshes. An open collection continues
 	// reading its original immutable image until the last client disconnects.
-	const url = new URL('./kernel.js?v=shared5', import.meta.url);
+	const url = new URL('./kernel.js?v=shared6', import.meta.url);
 	const options = {type: 'module', name: 'archivebox-live'};
 	const shared = typeof SharedWorker === 'function';
 	const owner = shared ? new SharedWorker(url, options) : new Worker(url, options);

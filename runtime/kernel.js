@@ -228,7 +228,7 @@ async function boot() {
 		measure();
 		// Compile once so the disk worker gets the template from this exact kernel.
 		const cpus = self.crossOriginIsolated && typeof Worker === 'function' ? Math.min(4, navigator.hardwareConcurrency) : 1;
-		reportStatus('Compiling the Linux kernel…');
+		reportStatus('Loading Linux kernel in WASM…');
 		const module = await loadKernelModule(kernel, {
 			smp: cpus > 1, what: 'kernel',
 			onProgress(event) { if (event.stage === 'download') kernelBytes = event.loaded; },
