@@ -1,0 +1,35 @@
+site/live.css
+  s_9c7265c634e212::t_fc216293c4f036 22-25
+build-site.mjs
+  s_9c7265c634e212::t_fc216293c4f036 8-10,14-15,51-60,62-63,91-94,96-97,100-105
+  s_9c7265c634e212::t_98d084bd8b537b 95,98-99
+android/build-live.mjs
+  s_9c7265c634e212::t_fc216293c4f036 12,57
+apple/isa_compat.inc
+  s_9c7265c634e212::t_820252da03f91d 1-136,139-156,160-204
+  s_9c7265c634e212::t_2f34afa4f0908e 137-138,157-159
+apple/live.js
+  s_9c7265c634e212::t_a59ce10ce704c8 1-104
+ios/start.sh
+  s_9c7265c634e212::t_bf025259037457 7,14,18-30,32-41,43-46,48,51-117
+  s_9c7265c634e212::t_475123b71029d5 118-120
+apple/worker.js
+  s_9c7265c634e212::t_1ebacaa7a1119a 1-12,14-34,37,39-80,83-91,93-96,102-109
+  s_9c7265c634e212::t_e2adb5a3dbe2ad 13,35-36,38,81-82,92,97-101
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e2b6a9adc6fc8fc699ad03342abebe3f1392fdec",
+  "prompts": {},
+  "sessions": {
+    "s_9c7265c634e212": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27dc4-a70d-7623-9d87-9315a551f001",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
