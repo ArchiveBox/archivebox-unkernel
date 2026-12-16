@@ -113,13 +113,16 @@ def render(output, source=None, baseurl=""):
         page = output / name
         text = render_metadata(page.read_text())
         base = "../" * (len(Path(name).parts) - 1) or "./"
-        header = (HERE / "base/header.html").read_text().replace("__SITE_NAME__", escape(config["name"]))
-        header = header.replace("__SITE_NAV__", (HERE / "nav.html").read_text().strip())
-        text = replace_block(text, "HEADER", header)
-        for kind in ["FOOTER-START", "FOOTER-END"]:
-            text = replace_block(text, kind, (HERE / "base" / f"{kind.lower()}.html").read_text().strip())
+        resources = f'<link rel="stylesheet" href="{base}site-base/chrome.css?v={revision}">'
+        # The shared navigation belongs only to the picker. Guests own the entire viewport.
+        if name == "index.html":
+            header = (HERE / "base/header.html").read_text().replace("__SITE_NAME__", escape(config["name"]))
+            header = header.replace("__SITE_NAV__", (HERE / "nav.html").read_text().strip())
+            text = replace_block(text, "HEADER", header)
+            for kind in ["FOOTER-START", "FOOTER-END"]:
+                text = replace_block(text, kind, (HERE / "base" / f"{kind.lower()}.html").read_text().strip())
+            resources += f'\n<script src="{base}site-base/chrome.js?v={revision}" defer></script>'
         text = text.replace("__SITE_BASE__", base).replace("__SITE_REVISION__", revision)
-        resources = f'<link rel="stylesheet" href="{base}site-base/chrome.css?v={revision}">\n<script src="{base}site-base/chrome.js?v={revision}" defer></script>'
         if has_marquee and name == "index.html":
             resources += f'\n<link rel="stylesheet" href="{base}site-base/marquee.css?v={revision}">\n<script src="{base}site-base/marquee.js?v={revision}" defer></script>'
         if "<!-- ARCHIVEBOX:ASSETS -->" not in text:
@@ -182,8 +185,11 @@ def verify(output, baseurl=""):
         text = path.read_text()
         page = Page()
         page.feed(text)
-        if (page.headers, page.footers, page.canonicals) != (1, 1, 1):
-            raise ValueError(f"{name}: expected exactly one shared header, footer and canonical")
+        expected = (1, 1, 1) if name == "index.html" else (0, 0, 1)
+        if (page.headers, page.footers, page.canonicals) != expected:
+            raise ValueError(f"{name}: expected header, footer and canonical counts {expected}")
+        if name != "index.html" and ('class="toolbar"' in text or 'site-base/chrome.js' in text):
+            raise ValueError(f"{name}: unexpected navigation in fullscreen view")
         if "__SITE_" in text:
             raise ValueError(f"{name}: unresolved site placeholder")
         for resource in page.resources:

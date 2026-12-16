@@ -1,6 +1,7 @@
 * { box-sizing: border-box }
 body { margin: 0; color: var(--abx-ink); background: var(--abx-paper); font: 16px/1.5 var(--abx-font-sans) }
-main { width: min(94%, 1280px); margin: auto; text-align: center }
+main { text-align: center }
+.picker { width: min(94%, 1280px); margin: auto }
 main a { color: var(--abx-accent); text-underline-offset: 3px }
 main a:hover { color: var(--abx-accent-hover) }
 .picker { padding: clamp(52px, 10vh, 126px) 0; min-height: 68vh }
@@ -8,61 +9,29 @@ h1 { margin: 0; font-size: clamp(36px, 5vw, 60px); line-height: 1.1; letter-spac
 .picker p { color: var(--abx-muted); margin: 16px auto 0; max-width: 40em; font-size: clamp(16px, 2vw, 19px); text-wrap: balance }
 .choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 32px 6px; margin: clamp(42px, 7vh, 80px) auto }
 .choices a { width: clamp(152px, 18vw, 195px); display: grid; justify-items: center; align-content: start; text-decoration: none; color: inherit; font-size: 19px; letter-spacing: -.02em }
-.choices small, .detail, output { color: var(--abx-muted); font-size: 14px; letter-spacing: normal }
+.choices small { color: var(--abx-muted); font-size: 14px; letter-spacing: normal }
 .symbol { display: grid; place-items: center; width: clamp(94px, 10vw, 130px); aspect-ratio: 1; margin-bottom: 18px; border-radius: 25%; background: linear-gradient(155deg, var(--top), var(--bottom)); box-shadow: inset 0 2px 2px #ffffff73, inset 0 -2px 4px #0002, 0 9px 18px -9px var(--bottom); transition: transform .16s }
 .symbol img { width: 59%; height: 59%; filter: brightness(0) invert(1) }
 .choices a:is(:hover,:focus-visible) .symbol { transform: translateY(-5px) }
 .linux { --top: #515264; --bottom: #171727 }
 .android { --top: #45c982; --bottom: #09724f }
-.ios { --top: #63c0ff; --bottom: #2252ce }
-.macos { --top: #fa906b; --bottom: #8a319f }
-.windows { --top: #c7c8ce; --bottom: #868894; color: var(--abx-muted) !important }
-.toolbar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin: 18px 0 24px; gap: 8px }
-.toolbar h1 { font-size: clamp(18px, 2vw, 24px); letter-spacing: -.03em }
-.toolbar a { justify-self: start; font-weight: 600; text-decoration: none }
-button, .action { font: 600 14px var(--abx-font-sans); padding: 10px 15px; cursor: pointer; border: 1px solid var(--abx-line); border-radius: 10px; color: var(--abx-accent); background: white; text-decoration: none }
-button:hover { background: #fff2f6 }
-#fullscreen { justify-self: end }
-.device { position: relative; overflow: hidden; margin: auto; border: 11px solid #18191d; border-radius: 22px; background: #faf7f9; box-shadow: 0 0 0 2px #666972, 0 0 0 4px #bbbcc2, 0 15px 44px #29172726 }
-.monitor { height: max(450px, calc(100dvh - 202px)) }
-.phone { --height: min(max(510px, 100dvh - 205px), (100vw - 46px)*2.222222 + 36px); height: var(--height); width: calc((var(--height) - 36px)*.45 + 16px); border-width: 8px; border-radius: 42px }
-.phone::after { content: ""; position: absolute; z-index: 2; width: 12px; height: 12px; left: calc(50% - 6px); top: 12px; border-radius: 50%; background: #101114; box-shadow: inset 0 0 0 3px #1d2025; pointer-events: none }
-#ios { min-width: min(320px, 93vw) }
-#ios::after { width: 27%; height: 19px; border-radius: 20px; left: 36.5% }
-.device:fullscreen { border: none; border-radius: 0; width: 100%; height: 100%; background: #101114 }
-.device:fullscreen::after { display: none }
+.ios, .macos, .windows { --top: #c7c8ce; --bottom: #868894; color: var(--abx-muted) !important }
+body:has(.device) { display: grid; place-items: center; height: 100dvh; overflow: hidden }
+.device { position: relative; width: 100%; height: 100dvh; overflow: hidden; background: #faf7f9 }
 .device iframe, canvas { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; outline: 0; touch-action: none }
-canvas { object-fit: contain }
-#android { inset: 10px 0; height: calc(100% - 20px) }
-.loading { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 18px; background: #faf7f9; color: #655d65; font-size: 14px }
+/* Touch coordinates come from the canvas bounds. Preserve the guest's 756 × 1680 display. */
+#phone { background: #101114 }
+#android { margin: auto; width: min(100vw, 45dvh); height: min(100dvh, 222.22222vw) }
+@media (min-width: 1025px) and (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+  .phone { height: calc(100dvh - 20px); width: calc((100dvh - 36px) * .45 + 16px); border: 8px solid #18191d; border-radius: 42px; box-shadow: 0 0 0 2px #666972, 0 0 0 4px #bbbcc2, 0 12px 34px #29172726 }
+  #android { width: 100%; height: 100% }
+}
+.loading { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: safe center; overflow: auto; gap: 14px; padding: 18px; background: #faf7f9; color: #655d65; font-size: 14px }
 .loading p { margin: 0; max-width: 34em; text-wrap: balance }
 .loading > div { width: min(100%, 425px); display: grid; gap: 7px; text-align: left; font-variant-numeric: tabular-nums }
 progress { width: 100%; height: 9px; accent-color: var(--abx-accent) }
 .loading img { border-radius: 12px }
-.loading button, .action { background: var(--abx-accent); color: white }
-.loading button:hover, .action:hover { background: var(--abx-accent-hover); color: white }
-.detail { margin: 21px auto 36px; display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; justify-content: center }
-#performance { font: 11px var(--abx-font-mono) }
-#macos { background: black; max-width: calc(133.33dvh - 270px); min-width: min(100%, 580px) }
 #problem:empty, [hidden] { display: none !important }
-details.console { text-align: left; margin: 18px auto; max-width: 900px }
-pre { overflow: auto; max-height: 260px; font-size: 12px }
-@media(max-width: 620px) {
-  .choices a { width: 44% }
-  .toolbar, #fullscreen { font-size: 13px }
-  #fullscreen { padding: 7px }
-  .monitor { border-width: 6px }
-  #macos { height: max(400px, 72vw) }
-}
-/* Touch positions use the canvas bounds. Keep those bounds on the display
-   when the phone is centered against the black fullscreen background. */
-.phone:fullscreen #android { inset: 0; margin: auto; width: min(100vw, 45dvh); height: min(100dvh, 222.22222vw) }
-
-/* Align the WebGPU display with the input canvas underneath it. */
-#gpuscreen { pointer-events: none }
-#macos canvas { margin: auto; width: min(100%, calc((100dvh - 224px) * 4 / 3)); height: auto; aspect-ratio: 4 / 3 }
-#macos:fullscreen canvas { width: min(100vw, 133.3333dvh) }
-#ios:has(iframe:not([hidden]))::after { display: none }
 @media (max-width: 620px) {
-  #macos canvas { width: 100% }
+  .choices a { width: 44% }
 }
