@@ -1,4 +1,4 @@
-import { BaseDisk, bundledKernelUrl, createKernel, HttpBase } from 'https://cdn.jsdelivr.net/npm/unkernel@0.3.0-261202-b033dc7/dist/web.mjs';
+import { BaseDisk, bundledBoot, bundledKernelUrl, createKernel, FlushTracker, HttpBase, loadKernelModule } from 'https://cdn.jsdelivr.net/npm/unkernel@0.3.0-261202-b033dc7/dist/web.mjs';
 import { fetchArchiveBox } from './http.js?v=2';
 
 let vm;
@@ -102,6 +102,85 @@ function shareStartup(distro, plan, prefetch) {
 	viewers.values().next().value?.postMessage({type: 'image-port', version: plan.version}, [port2]);
 }
 
+// The shared guest outlives individual viewers. Move just its disk port
+// when a tab closes, keeping outstanding block requests in submission order.
+let diskOwner, diskPort, template, diskUid, diskFailure;
+const pending = new Map();
+let sequence = 0;
+const opened = Promise.withResolvers();
+
+function diskError(error) {
+	// Never acknowledge further I/O on a failed or replaced collection.
+	diskFailure = error;
+	diskPort?.close();
+	ready = false;
+	opened.reject(error);
+	for (const request of pending.values()) request.reject(error);
+	pending.clear();
+	report({error: String(error)});
+}
+
+function attachDisk() {
+	if (diskOwner || diskFailure || !template || !viewers.size) return;
+	const owner = viewers.values().next().value;
+	diskOwner = owner;
+	const {port1, port2} = new MessageChannel();
+	port1.onmessage = ({data}) => {
+		if (diskFailure || diskOwner !== owner) return;
+		if (data.error) return diskError(Error(data.error));
+		if (data.size) {
+			if (diskUid && data.uid !== diskUid) return diskError(Error('ArchiveBox data disk changed'));
+			diskUid = data.uid;
+			diskPort = port1;
+			opened.resolve(data);
+			for (const request of pending.values()) port1.postMessage(request.message);
+			return;
+		}
+		const request = pending.get(data.id);
+		pending.delete(data.id);
+		request.resolve(data.bytes);
+	};
+	owner.postMessage({type: 'data-disk', template}, [port2]);
+}
+
+async function dataDisk(module) {
+	template = bundledBoot(module).datadisk;
+	if (!template) throw Error('Missing Unkernel data disk template');
+	attachDisk();
+	const {size, flags} = await opened.promise;
+	const flushes = new FlushTracker();
+	function submit(op, offset, value) {
+		if (diskFailure) return Promise.reject(diskFailure);
+		const message = {id: ++sequence, op, offset, value};
+		return new Promise((resolve, reject) => {
+			pending.set(message.id, {message, resolve, reject});
+			diskPort?.postMessage(message);
+		});
+	}
+	return {
+		size, flags, persistent: true,
+		async read(offset, views) {
+			const bytes = await submit('read', offset, views.reduce((n, v) => n + v.length, 0));
+			let start = 0;
+			for (const view of views) {
+				view.set(bytes.subarray(start, start + view.length));
+				start += view.length;
+			}
+		},
+		// A view can reference the entire guest RAM. Copy just the requested blocks.
+		write: (offset, views) => submit('write', offset, views.map(view => view.slice())),
+		discard: (offset, length) => submit('discard', offset, length),
+		writeZeroes: (offset, length) => submit('writeZeroes', offset, length),
+		get flushSeq() { return flushes.flushSeq; },
+		whenFlushed: after => flushes.whenFlushed(after),
+		async flush() {
+			const seq = flushes.begin();
+			await submit('flush');
+			flushes.done(seq);
+		},
+	};
+}
+
 async function boot() {
 	let slot = performance.now();
 	let bytes = 0;
@@ -147,18 +226,23 @@ async function boot() {
 		prefetch.catch(console.warn);
 		shareStartup(distro, plan, prefetch);
 		measure();
+		// Compile once so the disk worker gets the template from this exact kernel.
+		const cpus = self.crossOriginIsolated && typeof Worker === 'function' ? Math.min(4, navigator.hardwareConcurrency) : 1;
+		reportStatus('Compiling the Linux kernel…');
+		const module = await loadKernelModule(kernel, {
+			smp: cpus > 1, what: 'kernel',
+			onProgress(event) { if (event.stage === 'download') kernelBytes = event.loaded; },
+		});
 		vm = await createKernel({
-			kernel,
+			kernel: module,
 			memoryMiB: 2048,
 			// Shared memory keeps capture workers and Chromium on separate guest CPUs.
-			cpus: self.crossOriginIsolated && typeof Worker === 'function' ? Math.min(4, navigator.hardwareConcurrency) : 1,
+			cpus,
 			distro: new BaseDisk(distro),
-			disks: [{ kind: 'data', template: 'bundled', size: 8 * 1024 ** 3 }],
+			disks: [await dataDisk(module)],
 			mounts: { '/mnt/archivebox': { 'setup.sh': setup, 'index.sqlite3.gz': index } },
 			net,
 			onProgress(event) {
-				if (event.stage === 'download' && event.what === 'kernel') kernelBytes = event.loaded;
-				if (event.stage === 'compile') reportStatus('Compiling the Linux kernel…');
 				if (event.stage === 'instantiate') reportStatus('Starting the virtual machine…');
 				if (event.stage === 'start') reportStatus('Booting Linux…');
 			},
@@ -193,6 +277,9 @@ async function boot() {
 		completed = 3;
 		completed = 4;
 		reportStatus('Connecting to ArchiveBox…');
+		// Crawls keep writing after the HTTP request has returned. Flush
+		// periodically too, since a closing tab can terminate workers immediately.
+		setInterval(() => vm.sync().catch(console.error), 5000);
 		ready = true;
 		completed = 5;
 		reportStatus('Ready');
@@ -243,6 +330,7 @@ archivebox shell -c "from django.contrib.auth import get_user_model; from archiv
 async function receive({ data, ports: [port], currentTarget: viewer }) {
 	if (data.type === 'boot') {
 		viewers.add(viewer);
+		attachDisk();
 		viewer.postMessage(startup);
 		if (!booting) {
 			const run = async () => {
@@ -261,8 +349,14 @@ async function receive({ data, ports: [port], currentTarget: viewer }) {
 		}
 		return;
 	}
+	if (data.type === 'disk-error' && viewer === diskOwner) return diskError(Error(data.error || 'ArchiveBox disk worker failed'));
 	if (data.type === 'detach') {
 		viewers.delete(viewer);
+		if (viewer === diskOwner) {
+			diskPort?.close();
+			diskOwner = diskPort = null;
+			attachDisk();
+		}
 		viewer.close();
 		return;
 	}
@@ -283,6 +377,8 @@ async function receive({ data, ports: [port], currentTarget: viewer }) {
 	try {
 		if (!ready) throw new Error('ArchiveBox is starting');
 		const response = await fetchArchiveBox(vm, data);
+		// A refresh immediately after a successful edit must see the edit.
+		if (!['GET', 'HEAD', 'OPTIONS'].includes(data.method) && response.status < 400) await vm.sync();
 		response.headers.delete('Set-Cookie');
 		port.postMessage({
 			body: response.body,

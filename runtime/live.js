@@ -131,7 +131,7 @@ async function start() {
 	await navigator.serviceWorker.ready;
 	// Use one stable URL across image refreshes. An open collection continues
 	// reading its original immutable image until the last client disconnects.
-	const url = new URL('./kernel.js?v=shared4', import.meta.url);
+	const url = new URL('./kernel.js?v=shared5', import.meta.url);
 	const options = {type: 'module', name: 'archivebox-live'};
 	const shared = typeof SharedWorker === 'function';
 	const owner = shared ? new SharedWorker(url, options) : new Worker(url, options);
@@ -149,7 +149,16 @@ async function start() {
 			worker.postMessage(data, ports);
 		}
 	});
+	let disk;
 	worker.addEventListener('message', ({ data, ports }) => {
+		if (data.type === 'data-disk') {
+			// Chromium's SharedWorker cannot spawn workers or open OPFS sync
+			// handles. Give its disk a dedicated worker owned by one viewer.
+			disk = new Worker(runtimeAsset('./disk.js'), {type: 'module', name: 'kwdata'});
+			disk.onerror = event => worker.postMessage({type: 'disk-error', error: event.message});
+			disk.postMessage(data, ports);
+			return;
+		}
 		if (data.type === 'image-port') {
 			if (parent !== window) parent.postMessage(data, 'https://live.archivebox.io', ports);
 			return;
@@ -161,7 +170,10 @@ async function start() {
 	});
 	if (shared) worker.start();
 	worker.postMessage({ type: 'boot' });
-	addEventListener('pagehide', () => worker.postMessage({type:'detach'}), {once:true});
+	addEventListener('pagehide', () => {
+		disk?.terminate();
+		worker.postMessage({type: 'detach'});
+	}, {once: true});
 	addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
 }
 
