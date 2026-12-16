@@ -1,4 +1,4 @@
-import { BaseDisk, bundledBoot, bundledKernelUrl, createKernel, FlushTracker, HttpBase, loadKernelModule } from 'https://cdn.jsdelivr.net/npm/unkernel@0.3.0-261202-b033dc7/dist/web.mjs';
+import { BaseDisk, bundledBoot, bundledKernelUrl, createKernel, decodeSnapshot, encodeSnapshot, FlushTracker, HttpBase, loadKernelModule } from 'https://cdn.jsdelivr.net/npm/unkernel@0.3.0-261202-b033dc7/dist/web.mjs';
 import { fetchArchiveBox } from './http.js?v=2';
 
 let vm;
@@ -104,7 +104,7 @@ function shareStartup(distro, plan, prefetch) {
 
 // The shared guest outlives individual viewers. Move just its disk port
 // when a tab closes, keeping outstanding block requests in submission order.
-let diskOwner, diskPort, template, diskUid, diskFailure;
+let diskOwner, diskPort, template, diskState, diskFailure;
 const pending = new Map();
 let sequence = 0;
 const opened = Promise.withResolvers();
@@ -129,8 +129,8 @@ function attachDisk() {
 		if (diskFailure || diskOwner !== owner) return;
 		if (data.error) return diskError(Error(data.error));
 		if (data.size) {
-			if (diskUid && data.uid !== diskUid) return diskError(Error('ArchiveBox data disk changed'));
-			diskUid = data.uid;
+			if (diskState && data.state.identity !== diskState.identity) return diskError(Error('ArchiveBox data disk changed'));
+			diskState = data.state;
 			diskPort = port1;
 			opened.resolve(data);
 			for (const request of pending.values()) port1.postMessage(request.message);
@@ -138,6 +138,7 @@ function attachDisk() {
 		}
 		const request = pending.get(data.id);
 		pending.delete(data.id);
+		if (data.state) diskState = data.state;
 		request.resolve(data.bytes);
 	};
 	owner.postMessage({type: 'data-disk', template}, [port2]);
@@ -159,6 +160,12 @@ async function dataDisk(module) {
 	}
 	return {
 		size, flags, persistent: true,
+		// Unkernel checks the generation synchronously. Its snapshot point
+		// drains all I/O first, so the last disk reply includes every write.
+		snapshotState: () => diskState,
+		snapshotSeal() {
+			return {state: diskState, done: submit('seal')};
+		},
 		async read(offset, views) {
 			const bytes = await submit('read', offset, views.reduce((n, v) => n + v.length, 0));
 			let start = 0;
@@ -179,6 +186,54 @@ async function dataDisk(module) {
 			flushes.done(seq);
 		},
 	};
+}
+
+let snapshotFile, saving, savedGeneration;
+async function readSnapshot() {
+	if (!navigator.storage?.getDirectory) return;
+	try {
+		const root = await navigator.storage.getDirectory();
+		snapshotFile = await root.getFileHandle('archivebox-linux.snapshot', {create: true});
+		const file = await snapshotFile.getFile();
+		if (!file.size) return;
+		reportStatus('Resuming ArchiveBox…');
+		const snapshot = decodeSnapshot(new Uint8Array(await file.arrayBuffer()));
+		if (snapshot.ttys?.length === 1) return snapshot;
+	} catch (error) {
+		console.warn('Reading Linux snapshot', error);
+	}
+}
+
+// Closing a tab can kill its disk worker before pagehide finishes. Save
+// once the admin opens and after edits too. A later disk write advances
+// Unkernel's generation so stale RAM can never replace a newer collection.
+const visible = new Set();
+let wake;
+function checkpoint(force = false) {
+	if (!ready || !diskPort || saving) return;
+	if (!snapshotFile) return vm.sync().catch(console.error);
+	if (!force && savedGeneration === diskState.gen) return;
+	saving = vm.snapshot({
+		async commit(snapshot, signal) {
+			const bytes = encodeSnapshot(snapshot);
+			const stream = await snapshotFile.createWritable();
+			try {
+				await stream.write(bytes);
+				signal.throwIfAborted();
+				await stream.close();
+				savedGeneration = snapshot.disks[1].gen;
+			} catch (error) {
+				await stream.abort().catch(() => {});
+				throw error;
+			}
+		},
+		// Keep the disk at the saved generation while the last viewer
+		// is in the background. A second visible viewer still needs the VM.
+		hold() {
+			if (visible.size) return 'continue';
+			return new Promise(resolve => { wake = () => resolve('continue'); });
+		},
+	}).catch(error => console.warn('Saving Linux snapshot', error)).finally(() => { saving = wake = null; });
 }
 
 async function boot() {
@@ -222,9 +277,6 @@ async function boot() {
 			}
 		}
 		startupBytes = [...startupChunks.values()].reduce((total, size) => total + size, 0);
-		const prefetch = prefetchStartup(distro, plan.ranges);
-		prefetch.catch(console.warn);
-		shareStartup(distro, plan, prefetch);
 		measure();
 		// Compile once so the disk worker gets the template from this exact kernel.
 		const cpus = self.crossOriginIsolated && typeof Worker === 'function' ? Math.min(4, navigator.hardwareConcurrency) : 1;
@@ -233,32 +285,53 @@ async function boot() {
 			smp: cpus > 1, what: 'kernel',
 			onProgress(event) { if (event.stage === 'download') kernelBytes = event.loaded; },
 		});
-		vm = await createKernel({
+		const disk = await dataDisk(module);
+		const options = {
 			kernel: module,
 			memoryMiB: 2048,
 			// Shared memory keeps capture workers and Chromium on separate guest CPUs.
 			cpus,
 			distro: new BaseDisk(distro),
-			disks: [await dataDisk(module)],
+			disks: [disk],
 			mounts: { '/mnt/archivebox': { 'setup.sh': setup, 'index.sqlite3.gz': index } },
 			net,
 			onProgress(event) {
 				if (event.stage === 'instantiate') reportStatus('Starting the virtual machine…');
 				if (event.stage === 'start') reportStatus('Booting Linux…');
 			},
-		});
-		// exec waits for the guest to accept commands, including time spent booting Linux.
-		completed = 1;
-		reportStatus('Waiting for Linux to accept commands…');
-		const configureNetwork = await vm.exec('/bin/sh', ['-ec', `
-			ethtool -K eth0 tso off sg off tx off
-			printf 'nameserver 1.1.1.1\nnameserver 1.0.0.1\n' > /etc/resolv.conf
-		`], { user: 'root' });
-		if (configureNetwork.exitCode !== 0) throw new Error(configureNetwork.stderr);
-		completed = 2;
-		reportStatus('Opening the collection…');
-		const guestOrigin = self.location.origin;
-		const process = await vm.spawn('/bin/bash', ['/mnt/archivebox/setup.sh', guestOrigin], { user: 'root' });
+		};
+		const restore = await readSnapshot();
+		let process;
+		if (restore) {
+			try {
+				// createKernel checks the kernel build, CPUs, mounts, image,
+				// collection identity and generation before resuming the guest.
+				vm = await createKernel({...options, restore, onProgress: undefined});
+				process = await vm.attach(restore.ttys[0]);
+				savedGeneration = restore.disks[1].gen;
+			} catch (error) {
+				console.warn('Resuming Linux snapshot', error);
+				await vm?.stop();
+			}
+		}
+		if (!process) {
+			const prefetch = prefetchStartup(distro, plan.ranges);
+			prefetch.catch(console.warn);
+			shareStartup(distro, plan, prefetch);
+			measure();
+			vm = await createKernel(options);
+			completed = 1;
+			reportStatus('Waiting for Linux to accept commands…');
+			const configureNetwork = await vm.exec('/bin/sh', ['-ec', `
+				ethtool -K eth0 tso off sg off tx off
+				printf 'nameserver 1.1.1.1\nnameserver 1.0.0.1\n' > /etc/resolv.conf
+			`], { user: 'root' });
+			if (configureNetwork.exitCode !== 0) throw new Error(configureNetwork.stderr);
+			completed = 2;
+			reportStatus('Opening the collection…');
+			const guestOrigin = self.location.origin;
+			process = await vm.spawn('/bin/bash', ['/mnt/archivebox/setup.sh', guestOrigin], { user: 'root', detachable: true });
+		}
 		const decoder = new TextDecoder();
 		let pending = '';
 		process.output.pipeTo(new WritableStream({ write(data) {
@@ -279,7 +352,9 @@ async function boot() {
 		reportStatus('Connecting to ArchiveBox…');
 		// Crawls keep writing after the HTTP request has returned. Flush
 		// periodically too, since a closing tab can terminate workers immediately.
-		setInterval(() => vm.sync().catch(console.error), 5000);
+		setInterval(() => {
+			if (!saving && diskPort) vm.sync().catch(console.error);
+		}, 5000);
 		ready = true;
 		completed = 5;
 		reportStatus('Ready');
@@ -328,7 +403,16 @@ archivebox shell -c "from django.contrib.auth import get_user_model; from archiv
 }
 
 async function receive({ data, ports: [port], currentTarget: viewer }) {
-	if (data.type === 'boot') {
+	if (data.type === 'boot' || data.type === 'visibility') {
+		if (data.hidden) visible.delete(viewer);
+		else {
+			visible.add(viewer);
+			wake?.();
+		}
+		if (data.type === 'visibility') {
+			if (!visible.size) checkpoint(true);
+			return;
+		}
 		viewers.add(viewer);
 		attachDisk();
 		viewer.postMessage(startup);
@@ -352,12 +436,14 @@ async function receive({ data, ports: [port], currentTarget: viewer }) {
 	if (data.type === 'disk-error' && viewer === diskOwner) return diskError(Error(data.error || 'ArchiveBox disk worker failed'));
 	if (data.type === 'detach') {
 		viewers.delete(viewer);
+		visible.delete(viewer);
 		if (viewer === diskOwner) {
 			diskPort?.close();
 			diskOwner = diskPort = null;
 			attachDisk();
 		}
 		viewer.close();
+		if (!visible.size && viewers.size) checkpoint(true);
 		return;
 	}
 	if (data.type === 'gateway-port' && port) {
@@ -372,13 +458,16 @@ async function receive({ data, ports: [port], currentTarget: viewer }) {
 		}
 		return;
 	}
-	if (data.type === 'sync') vm?.sync().catch(console.error);
+	if (data.type === 'admin-ready') return checkpoint();
 	if (data.type !== 'archivebox-request' || !port) return;
 	try {
 		if (!ready) throw new Error('ArchiveBox is starting');
 		const response = await fetchArchiveBox(vm, data);
 		// A refresh immediately after a successful edit must see the edit.
-		if (!['GET', 'HEAD', 'OPTIONS'].includes(data.method) && response.status < 400) await vm.sync();
+		if (!['GET', 'HEAD', 'OPTIONS'].includes(data.method) && response.status < 400) {
+			await vm.sync();
+			checkpoint();
+		}
 		response.headers.delete('Set-Cookie');
 		port.postMessage({
 			body: response.body,

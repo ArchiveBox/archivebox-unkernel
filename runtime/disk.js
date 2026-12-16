@@ -34,14 +34,20 @@ self.onmessage = async ({data: {template}, ports: [port]}) => {
 				}
 				if (op === 'write') await disk.write(offset, value);
 				else if (op === 'flush') await disk.flush();
+				else if (op === 'seal') {
+					const {state, done} = disk.snapshotSeal();
+					await done;
+					port.postMessage({id, state});
+					return;
+				}
 				else if (op === 'discard' || op === 'writeZeroes') await disk[op](offset, value);
 				else throw Error('Unknown disk request');
-				port.postMessage({id});
+				port.postMessage({id, state: disk.snapshotState()});
 			} catch (error) {
 				port.postMessage({id, error: String(error)});
 			}
 		};
-		port.postMessage({size: disk.size, flags: disk.flags, uid: disk.uid ?? disk.storeUid});
+		port.postMessage({size: disk.size, flags: disk.flags, state: disk.snapshotState()});
 	} catch (error) {
 		port.postMessage({error: String(error)});
 	}

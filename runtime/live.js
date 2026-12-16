@@ -22,6 +22,7 @@ const stepSeconds = new Map([
 	['Preparing the virtual machine…', 5],
 	['Downloading the virtual machine…', 10],
 	['Loading Linux kernel in WASM…', 5],
+	['Resuming ArchiveBox…', 5],
 	['Starting the virtual machine…', 5],
 	['Booting Linux…', 10],
 	['Waiting for Linux to accept commands…', 30],
@@ -36,6 +37,7 @@ const stepSeconds = new Map([
 ]);
 let attemptedLogin = false;
 let showingAdmin = false;
+let worker;
 const android = new URLSearchParams(location.search).get('android') === '1';
 const androidOrigin = document.referrer.startsWith('https://android.archivebox.io/')
 	? 'https://android.archivebox.io' : 'https://live.archivebox.io';
@@ -78,6 +80,7 @@ function showAdmin() {
 			clearInterval(clock);
 			frame.hidden = false;
 			loading.hidden = true;
+			worker.postMessage({type: 'admin-ready'});
 			resolve();
 		}, 100);
 		frame.src = '/admin/';
@@ -131,11 +134,11 @@ async function start() {
 	await navigator.serviceWorker.ready;
 	// Use one stable URL across image refreshes. An open collection continues
 	// reading its original immutable image until the last client disconnects.
-	const url = new URL('./kernel.js?v=shared6', import.meta.url);
+	const url = new URL('./kernel.js?v=shared8', import.meta.url);
 	const options = {type: 'module', name: 'archivebox-live'};
 	const shared = typeof SharedWorker === 'function';
 	const owner = shared ? new SharedWorker(url, options) : new Worker(url, options);
-	const worker = shared ? owner.port : owner;
+	worker = shared ? owner.port : owner;
 	owner.addEventListener('error', event => failed(event.message));
 	if (android) {
 		addEventListener('message', ({source, origin, data, ports}) => {
@@ -166,10 +169,10 @@ async function start() {
 		showStartup(data);
 	});
 	document.addEventListener('visibilitychange', () => {
-		if (document.hidden) worker.postMessage({ type: 'sync' });
+		worker.postMessage({type: 'visibility', hidden: document.hidden});
 	});
 	if (shared) worker.start();
-	worker.postMessage({ type: 'boot' });
+	worker.postMessage({type: 'boot', hidden: document.hidden});
 	addEventListener('pagehide', () => {
 		disk?.terminate();
 		worker.postMessage({type: 'detach'});
