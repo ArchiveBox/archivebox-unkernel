@@ -32,7 +32,7 @@ if (device && ['linux', 'phone'].includes(device.id)) {
 // Only a window can own the WebRTC connections. Keep the service workers
 // independent so loss of peer discovery cannot interrupt either VM.
 if (location.origin === 'https://live.archivebox.io' && window.RTCPeerConnection && !navigator.connection?.saveData) {
-  const torrents = import('./torrents.js').catch(console.warn);
+  const torrents = import('./torrents.js' + new URL(import.meta.url).search).catch(console.warn);
   addEventListener('message', async ({origin, source, data, ports}) => {
     if (origin !== 'https://vm.archivebox.io' || source !== device?.querySelector('iframe')?.contentWindow ||
         data?.type !== 'image-port' || !ports[0]) return;

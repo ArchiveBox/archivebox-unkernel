@@ -3,8 +3,7 @@ import WebTorrent from './webtorrent.min.js';
 const runtime = 'https://vm.archivebox.io/runtime/';
 const pieceLength = 256 * 1024;
 const images = new Map();
-const client = new WebTorrent({dht: false, lsd: false, webSeeds: false, maxConns: 5, uploadLimit: 2 * 1024 ** 2,
-  tracker: {getAnnounceOpts: () => ({numwant: 2})}});
+const client = new WebTorrent({dht: false, lsd: false, webSeeds: false, maxConns: 5, uploadLimit: 2 * 1024 ** 2});
 client.on('error', console.warn);
 addEventListener('pagehide', () => client.destroy(), {once: true});
 
@@ -32,17 +31,29 @@ function join(image, blob, receive) {
     close(callback) { pieces.clear(); callback(); },
   };
   const metadata = Uint8Array.from(atob(image.torrent), c => c.charCodeAt(0));
-  const torrent = client.add(metadata, {preloadedStore: store, storeCacheSlots: 0, deselect: true});
+  // Seeders only need to answer offers. Creating offers for every cached
+  // image would connect idle seeders to one another on every announce.
+  const torrent = client.add(metadata, {preloadedStore: store, storeCacheSlots: 0, deselect: true,
+    getAnnounceOpts: () => ({numwant: blob ? 0 : 2})});
   torrent.on('error', console.warn);
   if (!blob) {
     // HTTPS streams from the beginning. Ask peers for the other end so the
     // two can meet without ever waiting for a tracker or a slow connection.
-    torrent.once('ready', () => {
-      for (let i = 0; i < torrent.pieces.length; i += 16) {
-        torrent.select(i, Math.min(i + 15, torrent.pieces.length - 1), i);
-      }
+    // WebTorrent merges adjacent selections. Keep only one window active
+    // so it cannot reorder the entire download back to the HTTP direction.
+    let end = Math.ceil(image.length / pieceLength);
+    let pending = 0;
+    function selectTail() {
+      if (!end) return;
+      pending = Math.min(4, end);
+      torrent.select(end - pending, end - 1);
+      end -= pending;
+    }
+    torrent.once('ready', selectTail);
+    torrent.on('verified', index => {
+      receive(index, pieces.get(index));
+      if (--pending === 0) selectTail();
     });
-    torrent.on('verified', index => receive(index, pieces.get(index)));
   }
   image.swarm = torrent;
 }

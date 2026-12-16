@@ -22,7 +22,7 @@ export async function startAndroid(canvas, port, progress, serverReady) {
   const manifest = await (await fetch(new URL('manifest.json', base))).json();
   const cache = await caches.open('archivebox-wasmdroid-v1');
   const torrents = location.origin === 'https://live.archivebox.io' && window.RTCPeerConnection && !navigator.connection?.saveData
-    ? import(new URL('../torrents.js', import.meta.url).href).catch(console.warn) : null;
+    ? import(new URL('../torrents.js' + new URL(import.meta.url).search, import.meta.url).href).catch(console.warn) : null;
   const files = [config.kernel, manifest.snapshot, manifest.data, config.distro.front, config.apk];
   const total = files.reduce((n, f) => n + f.size, 0);
   let loaded = 0, transferred = 0;
