@@ -1,0 +1,19 @@
+site/torrents.js
+  s_9c7265c634e212::t_770a5e986e649c 18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b573895c82b650ac8245c2f5e07caf14e3a98973",
+  "prompts": {},
+  "sessions": {
+    "s_9c7265c634e212": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27dc4-a70d-7623-9d87-9315a551f001",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
