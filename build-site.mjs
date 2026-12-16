@@ -59,7 +59,7 @@ const views = {
 for (const [os, name, info, icon] of systems) {
   const title = os === 'linux' ? 'ArchiveBox Server on Linux' : 'ArchiveBox for ' + name;
   const screen = views[os] ?? `<div class="loading">${symbol(os, icon)}<strong>${name}</strong><span>${info}</span></div>`;
-  await page(os + '/', title + ' · ArchiveBox Live', `<main class="device ${['ios', 'android'].includes(os) ? 'phone' : ''}" id="${os === 'android' ? 'phone' : os}">${screen}</main>
+  await page(os + '/', title + ' · ArchiveBox Live', `<main${views[os] ? ` data-view="${os}"` : ''} class="device ${['ios', 'android'].includes(os) ? 'phone' : ''}" id="${os === 'android' ? 'phone' : os}">${screen}</main>
   <p role="alert" id="problem"></p>`);
   if (views[os]) await fs.copyFile('site/isolation.js', `${output}/${os}/isolation.js`);
 }

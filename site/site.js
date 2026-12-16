@@ -1,4 +1,4 @@
-const device = document.querySelector('.device');
+const device = document.querySelector('.device[data-view]');
 
 async function start() {
   // Workers use shared memory. Pages has no custom headers, so isolate just
@@ -15,13 +15,41 @@ async function start() {
     return;
   }
   delete sessionStorage.isolating;
-  if (device.id === 'linux') {
-    device.querySelector('iframe').src = 'https://vm.archivebox.io/runtime/';
-  } else {
-    await import(new URL('./live.js' + new URL(import.meta.url).search, location.href).href);
+  // Only replace another copy of this view. The collection and the Linux
+  // worker are shared between views and must never be stolen.
+  const view = new AbortController();
+  const {signal} = view;
+  addEventListener('pagehide', () => view.abort(), {once: true});
+  addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
+  try {
+    await navigator.locks.request('kwdisk:' + device.dataset.view, {steal: true}, async () => {
+      if (signal.aborted) return;
+      if (device.dataset.view === 'linux') {
+        device.querySelector('iframe').src = 'https://vm.archivebox.io/runtime/';
+      } else {
+        const module = await import(new URL('./live.js' + new URL(import.meta.url).search, location.href).href);
+        if (signal.aborted) return;
+        module.start(signal);
+      }
+      await new Promise(resolve => signal.addEventListener('abort', resolve, {once: true}));
+    });
+  } catch (error) {
+    if (error.name !== 'AbortError') throw error;
+    // A stolen Web Lock rejects the request without stopping its callback.
+    // Cancel startup, detach the old viewer and require an explicit reclaim.
+    view.abort();
+    const prompt = document.createElement('div');
+    prompt.className = 'loading';
+    prompt.setAttribute('role', 'status');
+    const resume = document.createElement('button');
+    resume.type = 'button';
+    resume.textContent = 'Resume here';
+    resume.addEventListener('click', () => location.reload(), {once: true});
+    prompt.append('(another tab took over)', resume);
+    device.replaceChildren(prompt);
   }
 }
-if (device && ['linux', 'phone'].includes(device.id)) {
+if (device) {
   start().catch(error => {
     console.error(error);
     document.querySelector('#problem').textContent = error.message;
