@@ -1,0 +1,25 @@
+runtime/disk.js
+  s_9c7265c634e212::t_aead8eec047baf 1-48
+runtime/index.html
+  s_9c7265c634e212::t_be4567488ee816 8
+runtime/kernel.js
+  s_9c7265c634e212::t_cd2486664c930b 1,105-183,229-235,237,240,242,280-282,333,352,355-359,380-381
+runtime/live.js
+  s_9c7265c634e212::t_903ac79b7d5e97 134,152,154-161,173-176
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1572c166163506f4a553b42ca17d588c367ec2dd",
+  "prompts": {},
+  "sessions": {
+    "s_9c7265c634e212": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27dc4-a70d-7623-9d87-9315a551f001",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
