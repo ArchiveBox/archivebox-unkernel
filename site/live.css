@@ -19,6 +19,10 @@ h1 { margin: 0; font-size: clamp(36px, 5vw, 60px); line-height: 1.1; letter-spac
 body:has(.device) { display: grid; place-items: center; height: 100dvh; overflow: hidden }
 .device { position: relative; width: 100%; height: 100dvh; overflow: hidden; background: #faf7f9 }
 .device iframe, canvas { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; outline: 0; touch-action: none }
+/* Keep pointer coordinates in the guest's aspect ratio, even on rotation. */
+.device[data-view]:is(#ios, #macos) { background: #101114; container-type: size }
+#ios[data-view] { min-width: min(320px, 100vw) }
+canvas[data-os] { margin: auto; width: min(100cqw, calc(100cqh * var(--ratio))); height: min(100cqh, calc(100cqw / var(--ratio))) }
 /* Touch coordinates come from the canvas bounds. Preserve the guest's 756 × 1680 display. */
 #phone { background: #101114 }
 #android { margin: auto; width: min(100vw, 45dvh); height: min(100dvh, 222.22222vw) }

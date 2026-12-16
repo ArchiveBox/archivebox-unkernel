@@ -9,7 +9,7 @@ import {execFileSync} from 'node:child_process';
 const revision = 'e1f86ae0c281c4096c0d0b0b283958580a28d1b4';
 const sourceSHA = 'b881da1f4e6f27155e24f0add2d06ce946c35f4f2ab8569ce818bad9e3dd7191';
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
-export async function buildLive(root, output) {
+export async function buildLive(root, output, idroid) {
   const live = path.join(output, 'android');
   const cache = path.join(root, '.cache/live');
   await fs.mkdir(live, {recursive: true});
@@ -54,6 +54,7 @@ export async function buildLive(root, output) {
   const cpu = path.join(source, 'js/web/cpu.ts');
   await fs.writeFile(cpu, (await fs.readFile(cpu, 'utf8')).replace('"./web-cpu-entry.ts"', '"./cpu-worker.js"'));
   for (const [entry, name] of [
+    ...(idroid ? [[path.join(root, 'apple/worker.js'), '../ios/worker.js']] : []),
     [path.join(root, 'android/android.js'), 'android.js'],
     [path.join(root, 'android/worker.js'), 'android-worker.js'],
     [path.join(source, 'js/web/web-cpu-entry.ts'), 'cpu-worker.js'],

@@ -5,11 +5,14 @@ import {buildLive} from './android/build-live.mjs';
 
 const output = '_site';
 const repo = 'https://github.com/ArchiveBox/archivebox-unkernel';
+// Keep guest testing available locally without advertising a desktop on
+// Pages until WindowServer can use Metal from a browser.
+const idroid = process.argv.includes('--idroid');
 const systems = [
   ['linux', 'Server', 'Linux', 'linux'],
   ['android', 'Android', 'WasmDroid', 'android'],
-  ['ios', 'iOS', 'Coming soon', 'phone'],
-  ['macos', 'macOS', 'Coming soon', 'apple'],
+  ['ios', 'iOS', idroid ? 'iDroid' : 'Coming soon', 'phone'],
+  ['macos', 'macOS', idroid ? 'iDroid' : 'Coming soon', 'apple'],
   ['windows', 'Windows', 'Coming soon', 'windows'],
 ];
 const description = 'Choose the version of the app you want to see.';
@@ -45,7 +48,19 @@ await page('', 'ArchiveBox Live Demos', `<!-- ARCHIVEBOX:HEADER -->
   <!-- ARCHIVEBOX:FOOTER-END -->`);
 
 const server = 'title="ArchiveBox Server" allow="cross-origin-isolated https://vm.archivebox.io; fullscreen"';
+function apple(name) {
+  return `<canvas tabindex="0" data-os="${name}" aria-label="ArchiveBox for ${name}"></canvas>
+    <div class="loading">
+      <img src="../icons/icon.png" width="48" height="48" alt="">
+      <strong>ArchiveBox for ${name}</strong>
+      <p id="status" role="status">Run <a href="./make-disk.sh" download>make-disk.sh</a> on an Apple silicon Mac with Docker and Xcode 27${name === 'iOS' ? ', Node and pnpm' : ' and ArchiveBox installed'}. Choose the image from your desktop.</p>
+      <button id="choose">Choose disk image</button>
+      <input type="file" id="disk" accept=".img" hidden>
+    </div>`;
+}
 const views = {
+  ios: idroid ? apple('iOS') : null,
+  macos: idroid ? apple('macOS') : null,
   linux: `<iframe ${server}></iframe>`,
   android: `<div class="loading" role="status">
       <img src="../icons/icon.png" width="48" height="48" alt="">
@@ -73,6 +88,20 @@ for (const alias of ['server', 'runtime']) {
       location.replace('../linux/');
     </script><noscript><meta http-equiv="refresh" content="0;url=../linux/"></noscript><a href="../linux/">ArchiveBox Server</a>`);
 }
-await buildLive(process.cwd(), output);
+await buildLive(process.cwd(), output, idroid);
+// Each download runs on its own, without an ArchiveBox source checkout.
+if (idroid) {
+  const launcher = await fs.readFile('ios/start.sh', 'utf8');
+  const compat = await fs.readFile('apple/isa_compat.inc', 'utf8');
+  for (const os of ['ios', 'macos']) {
+    await fs.writeFile(output + '/' + os + '/make-disk.sh', launcher.slice(0, launcher.indexOf('# Use the upstream entrypoint'))
+      .replace(/^scripts=.*$/m, 'set -- --' + os)
+      .replace('cp "$scripts/../apple/isa_compat.inc" build/isa_compat.inc', () => "cat > build/isa_compat.inc <<'ISA_COMPAT'\n" + compat + 'ISA_COMPAT'));
+    await fs.copyFile('apple/live.js', output + '/' + os + '/live.js');
+    await fs.copyFile(output + '/android/cpu-worker.js', output + '/' + os + '/cpu-worker.js');
+    await fs.copyFile(output + '/android/WasmDroid-SDK-LICENSE', output + '/' + os + '/WasmDroid-SDK-LICENSE');
+  }
+  await fs.copyFile(output + '/ios/worker.js', output + '/macos/worker.js');
+}
 await fs.copyFile('android/live.js', output + '/android/live.js');
 execFileSync('uv', ['run', '--no-project', 'python', '.github/pages/site.py', 'render', output], {stdio: 'inherit'});
