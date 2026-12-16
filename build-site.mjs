@@ -9,7 +9,7 @@ const repo = 'https://github.com/ArchiveBox/archivebox-unkernel';
 // Pages until WindowServer can use Metal from a browser.
 const idroid = process.argv.includes('--idroid');
 const systems = [
-  ['linux', 'Server', 'Web', 'linux'],
+  ['linux', 'Web', 'Linux', 'linux'],
   ['android', 'Android', 'WasmDroid', 'android'],
   ['ios', 'iOS', idroid ? 'iDroid' : 'Coming soon', 'phone'],
   ['macos', 'macOS', idroid ? 'iDroid' : 'Coming soon', 'apple'],
