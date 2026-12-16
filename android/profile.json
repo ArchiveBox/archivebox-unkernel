@@ -1,0 +1,6 @@
+{
+  "runtime": "WasmDroid",
+  "release": "v0.0.1",
+  "base": "https://vm.archivebox.io/runtime/android/v1.13.71-wasmdroid-v0.0.1/",
+  "relay": "wss://vm.archivebox.io/runtime/wisp/"
+}

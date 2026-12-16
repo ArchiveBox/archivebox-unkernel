@@ -6,7 +6,7 @@ services:
     restart: unless-stopped
     init: true
     environment:
-      ARCHIVEBOX_ORIGIN: https://live.archivebox.io
+      ARCHIVEBOX_ORIGIN: https://vm.archivebox.io
     volumes:
       - ./runtime:/srv/runtime:ro
       - ./artifacts:/srv/runtime/artifacts:ro

@@ -1,6 +1,9 @@
 name: Publish ArchiveBox Live
 
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-live.yml', 'Dockerfile', 'build-*.sh', 'provision-*.sh', 'image-env.sh', 'profile-startup.mjs']
   workflow_dispatch:
   schedule:
     # Follow the promoted dev image without making the demo a production release job.

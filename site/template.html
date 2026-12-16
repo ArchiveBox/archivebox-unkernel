@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>__TITLE__</title>
+  <meta name="description" content="__DESCRIPTION__">
+  <meta property="og:image" content="https://live.archivebox.io/icons/icon.png">
+  <link rel="canonical" href="https://live.archivebox.io/__PATH__">
+  <!-- Retire only the old root VM worker. It would send even the picker's assets to Django. -->
+  <script>
+    if (navigator.serviceWorker?.controller?.scriptURL.startsWith(location.origin + '/runtime/sw.js')) {
+      navigator.serviceWorker.getRegistration('/').then(async registration => {
+        if (await registration?.unregister()) location.reload();
+      });
+    }
+  </script>
+  <link rel="icon" href="__SITE_BASE__icons/icon.png">
+  <link rel="stylesheet" href="__SITE_BASE__live.css?v=__SITE_REVISION__">
+  <script type="module" src="__SITE_BASE__site.js?v=__SITE_REVISION__"></script>
+</head>
+<body>
+  <!-- ARCHIVEBOX:HEADER -->
+  __MAIN__
+  <!-- ARCHIVEBOX:FOOTER-START -->
+  <!-- ARCHIVEBOX:FOOTER-END -->
+</body>
+</html>

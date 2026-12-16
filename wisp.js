@@ -14,7 +14,7 @@ const packet = (type, id, bytes = []) => {
 const server = createServer((request, response) => response.writeHead(404).end());
 const sockets = new WebSocketServer({noServer: true, maxPayload: 65541});
 server.on('upgrade', (request, socket, head) => {
-  if (request.url !== '/runtime/wisp/' || request.headers.origin !== 'https://android.archivebox.io' || sockets.clients.size >= 16) return socket.destroy();
+  if (request.url !== '/runtime/wisp/' || !['https://android.archivebox.io', 'https://live.archivebox.io'].includes(request.headers.origin) || sockets.clients.size >= 16) return socket.destroy();
   sockets.handleUpgrade(request, socket, head, ws => sockets.emit('connection', ws));
 });
 sockets.on('connection', ws => {

@@ -9,9 +9,17 @@
 		Cross-Origin-Opener-Policy same-origin
 		Cross-Origin-Embedder-Policy credentialless
 		Cross-Origin-Resource-Policy cross-origin
-		Content-Security-Policy "frame-ancestors 'self' {$ARCHIVEBOX_SITE:https://archivebox.io} https://android.archivebox.io"
+		Content-Security-Policy "frame-ancestors 'self' {$ARCHIVEBOX_SITE:https://archivebox.io} https://android.archivebox.io https://live.archivebox.io"
 		X-Content-Type-Options nosniff
 	}
+	@picker host unkernel.archivebox.io
+	redir @picker https://live.archivebox.io/ 302
+
+	# Image paths include their revision. The boot plan and launcher are mutable.
+	@images path /runtime/artifacts/* /runtime/android/*
+	header @images Cache-Control "public, max-age=31536000, immutable"
+	@launcher path /runtime/ /runtime/startup-ranges.json /runtime/sw.js
+	header @launcher Cache-Control "no-cache"
 	header /runtime/sw.js Service-Worker-Allowed /
 
 	header /runtime/android/* Access-Control-Allow-Origin "*"

@@ -41,7 +41,8 @@ let startup;
 let ownerStartup;
 const updates = new BroadcastChannel('archivebox-live');
 const android = new URLSearchParams(location.search).get('android') === '1';
-const androidOrigin = 'https://android.archivebox.io';
+const androidOrigin = document.referrer.startsWith('https://android.archivebox.io/')
+	? 'https://android.archivebox.io' : 'https://live.archivebox.io';
 const clock = setInterval(showTiming, 1000);
 
 function runtimeAsset(path) {

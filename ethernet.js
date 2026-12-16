@@ -45,7 +45,7 @@ const server = new WebSocketServer({
 	port: Number(process.env.ARCHIVEBOX_ETHERNET_PORT ?? 8127),
 	path: '/runtime/ethernet',
 	maxPayload: frameSize,
-	verifyClient: ({ origin: requestOrigin }) => requestOrigin === origin && server.clients.size < 12,
+	verifyClient: ({ origin: requestOrigin }) => (requestOrigin === origin || requestOrigin === 'https://live.archivebox.io') && server.clients.size < 12,
 });
 
 server.on('connection', (socket) => {

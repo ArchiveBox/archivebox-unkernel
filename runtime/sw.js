@@ -62,7 +62,7 @@ async function serveArchiveBox(event, url) {
 		// Preserve ArchiveBox's CSP while allowing the official launcher to frame its own VM.
 		const csp = (outgoing.get('Content-Security-Policy') ?? '').split(';')
 			.map(directive => directive.trim()).filter(directive => directive && !directive.startsWith('frame-ancestors'));
-		csp.push(`frame-ancestors 'self' ${site}`);
+		csp.push(`frame-ancestors 'self' ${site} https://live.archivebox.io`);
 		outgoing.set('Content-Security-Policy', csp.join('; '));
 		outgoing.delete('X-Frame-Options');
 		outgoing.set('Cross-Origin-Embedder-Policy', 'credentialless');

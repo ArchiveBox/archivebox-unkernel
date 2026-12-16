@@ -4,3 +4,7 @@ node_modules/
 !/runtime/artifacts/.gitkeep
 /runtime/android/
 /.image-update.*
+
+/.cache/
+/_site/
+__pycache__/

@@ -1,0 +1,5 @@
+{
+  "name": "Live",
+  "url": "https://live.archivebox.io/",
+  "pages": ["index.html", "linux/index.html", "android/index.html", "ios/index.html", "macos/index.html", "windows/index.html"]
+}
