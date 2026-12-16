@@ -1,0 +1,21 @@
+android/android.js
+  s_9c7265c634e212::t_e7231e2144f53c 4,7-8,25-37,90,94,102,108-109,118-119,159-174,180-187
+site/snapshot.js
+  s_9c7265c634e212::t_66e18d78706444 1-59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6c031b104e84d53dd647dba6981c29f7240d573b",
+  "prompts": {},
+  "sessions": {
+    "s_9c7265c634e212": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27dc4-a70d-7623-9d87-9315a551f001",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
