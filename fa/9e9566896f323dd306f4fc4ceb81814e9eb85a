@@ -1,0 +1,41 @@
+Caddyfile
+  s_9c7265c634e212::t_f90c044c9e4790 28-32
+Dockerfile.runtime
+  s_9c7265c634e212::t_8d38854452b053 12-13,18
+android/android.js
+  s_9c7265c634e212::t_b1f8712966faee 24-25,36-46,50-69,75
+build-site.mjs
+  s_9c7265c634e212::t_2626ae7787ff71 1,25-34
+package-lock.json
+  s_9c7265c634e212::t_ca394498e6c3c6 8,15-26,56-61
+package.json
+  s_9c7265c634e212::t_6f503b1e0bfd16 8
+runtime/index.html
+  s_9c7265c634e212::t_5bd346d0677baf 8
+runtime/kernel.js
+  s_9c7265c634e212::t_a0b33d72780ee5 79-102,144-146
+runtime/live.js
+  s_9c7265c634e212::t_a38fbdf576aa0e 179-183
+site/site.js
+  s_9c7265c634e212::t_411f92df29ba48 31-41
+site/torrents.js
+  s_9c7265c634e212::t_b223bde947bbd2 1-116
+tracker.js
+  s_9c7265c634e212::t_ae347c09677b98 1-106
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fa9e9566896f323dd306f4fc4ceb81814e9eb85a",
+  "prompts": {},
+  "sessions": {
+    "s_9c7265c634e212": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27dc4-a70d-7623-9d87-9315a551f001",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
