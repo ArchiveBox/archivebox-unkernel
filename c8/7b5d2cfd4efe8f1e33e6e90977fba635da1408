@@ -1,0 +1,23 @@
+runtime/kernel.js
+  s_9c7265c634e212::t_d8c358a0e64270 310-312
+runtime/index.html
+  s_9c7265c634e212::t_d8c358a0e64270 8
+runtime/live.js
+  s_9c7265c634e212::t_d8c358a0e64270 137
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c87b5d2cfd4efe8f1e33e6e90977fba635da1408",
+  "prompts": {},
+  "sessions": {
+    "s_9c7265c634e212": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27dc4-a70d-7623-9d87-9315a551f001",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
