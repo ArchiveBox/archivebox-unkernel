@@ -21,6 +21,7 @@ on:
 permissions:
   contents: read
   packages: write
+  id-token: write
 
 concurrency:
   group: archivebox-live-runtime
@@ -29,18 +30,25 @@ concurrency:
 jobs:
   publish:
     if: github.ref == 'refs/heads/main'
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: ubuntu-26.04
     env:
       IMAGE: ghcr.io/archivebox/archivebox-unkernel
     steps:
       - name: Set up archivebox-proxy
         uses: ArchiveBox/monorepo/.github/actions/setup-archivebox-proxy@f91164d859e94809c97b1df8d0d45bac01fb89d3
         with:
-          proxy: ${{ vars.ARCHIVEBOX_PROXY_LAN_URL }}
+          proxy: ${{ vars.ARCHIVEBOX_PROXY_TAILNET_URL }}
+          tailscale-tags: ${{ vars.ARCHIVEBOX_PROXY_TAILSCALE_TAGS }}
+          tailscale-client-id: ${{ vars.ARCHIVEBOX_PROXY_TAILSCALE_CLIENT_ID }}
+          tailscale-audience: ${{ vars.ARCHIVEBOX_PROXY_TAILSCALE_AUDIENCE }}
           ca: ${{ vars.ARCHIVEBOX_PROXY_CA }}
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - name: Route Docker image pulls through archivebox-proxy
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/ArchiveBox/archivebox-proxy/b984fc6c0779169a6a6c2706894489541b2f1e75/.github/setup-docker-proxy.sh -o "$RUNNER_TEMP/setup-docker-proxy.sh"
+          bash "$RUNNER_TEMP/setup-docker-proxy.sh"
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
