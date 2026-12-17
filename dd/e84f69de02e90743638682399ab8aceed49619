@@ -1,0 +1,21 @@
+build-release.sh
+  s_cbdca2b452bda0::t_07572434ecf713 29-40,42-43,48
+profile-startup.mjs
+  s_cbdca2b452bda0::t_07572434ecf713 4,11-22,24,28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dde84f69de02e90743638682399ab8aceed49619",
+  "prompts": {},
+  "sessions": {
+    "s_cbdca2b452bda0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2833e-00e5-77a2-9dfc-27f323d09db5",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
