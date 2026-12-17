@@ -3,7 +3,7 @@ import {connect} from 'node:net';
 import {WebSocketServer, WebSocket} from 'ws';
 import {isPublicAddress, publicLookup} from './wisp-address.mjs';
 
-// Wisp v1 carries Android's public web traffic. The private demo server is
+// Wisp v1 carries public web traffic from browser guests. The private demo server is
 // routed over a MessagePort before this relay; LAN and host addresses are
 // rejected after DNS resolution too, matching the existing Ethernet policy.
 const lookup = publicLookup();
@@ -13,8 +13,16 @@ const packet = (type, id, bytes = []) => {
 };
 const server = createServer((request, response) => response.writeHead(404).end());
 const sockets = new WebSocketServer({noServer: true, maxPayload: 65541});
+// Only the published Chrome and Edge builds have stable extension origins.
+// Self-hosted relays can pin one unpacked or per-install browser origin.
+const origins = new Set([
+  'https://android.archivebox.io', 'https://live.archivebox.io',
+  'chrome-extension://habonpimjphpdnmcfkaockjnffodikoj',
+  'chrome-extension://dmlljpjhnfjgchbkcgheebcffocgooeh',
+]);
+if (process.env.ARCHIVEBOX_EXTENSION_ORIGIN) origins.add(process.env.ARCHIVEBOX_EXTENSION_ORIGIN);
 server.on('upgrade', (request, socket, head) => {
-  if (request.url !== '/runtime/wisp/' || !['https://android.archivebox.io', 'https://live.archivebox.io'].includes(request.headers.origin) || sockets.clients.size >= 16) return socket.destroy();
+  if (request.url !== '/runtime/wisp/' || !origins.has(request.headers.origin) || sockets.clients.size >= 16) return socket.destroy();
   sockets.handleUpgrade(request, socket, head, ws => sockets.emit('connection', ws));
 });
 sockets.on('connection', ws => {
