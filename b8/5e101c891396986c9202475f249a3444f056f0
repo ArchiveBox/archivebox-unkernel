@@ -1,0 +1,23 @@
+Dockerfile
+  s_cbdca2b452bda0::t_6a73bace5ba15e 10,23,45-46,48-49
+build-image.sh
+  s_cbdca2b452bda0::t_0cad08dd33b792 9-16,28-34
+provision-image.sh
+  s_cbdca2b452bda0::t_b8c8dc3b21b9f1 6,26,42-67
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b85e101c891396986c9202475f249a3444f056f0",
+  "prompts": {},
+  "sessions": {
+    "s_cbdca2b452bda0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2833e-00e5-77a2-9dfc-27f323d09db5",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
