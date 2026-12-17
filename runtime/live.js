@@ -50,6 +50,40 @@ function runtimeAsset(path) {
 	return url;
 }
 
+function adminPath(path) {
+	// Check the normalized path too, so a pasted link can't leave the
+	// admin via a different origin, a dot segment or a runtime URL.
+	if (!path?.startsWith('/')) return;
+	let url;
+	try { url = new URL(path, location.origin); } catch { return; }
+	if (url.origin !== location.origin || url.pathname === '/admin/login/') return;
+	if (url.pathname.startsWith('/admin/') || url.pathname === '/add/') {
+		return url.pathname + url.search + url.hash;
+	}
+}
+
+function followAdmin() {
+	if (parent === window) return;
+	let previous;
+	function report() {
+		const doc = frame.contentDocument;
+		if (!doc || doc.readyState === 'loading') return;
+		const path = adminPath(doc.location.pathname + doc.location.search + doc.location.hash);
+		if (!path || path === previous) return;
+		previous = path;
+		parent.postMessage({type: 'archivebox-path', path}, 'https://live.archivebox.io');
+	}
+	// A new document replaces its Navigation object. Search and sidebar
+	// filters also change history in place without loading a new document.
+	function watch() {
+		frame.contentDocument?.defaultView.navigation?.addEventListener('currententrychange', report);
+		report();
+	}
+	frame.addEventListener('load', watch);
+	watch();
+	if (!window.navigation) setInterval(report, 300);
+}
+
 function showAdmin() {
 	if (showingAdmin) return;
 	showingAdmin = true;
@@ -63,7 +97,7 @@ function showAdmin() {
 			const doc = frame.contentDocument;
 			if (!doc || doc === loginPage || doc.readyState === 'loading' || doc.URL === 'about:blank') return;
 			const form = doc.querySelector('form:has(input[name="username"]):has(input[name="password"])');
-			if (!attemptedLogin && form) {
+			if (!attemptedLogin && doc.location.pathname === '/admin/login/' && form) {
 				attemptedLogin = true;
 				loginPage = doc;
 				showStartup({ status: 'Signing in to ArchiveBox…', statusAt: Date.now() });
@@ -80,10 +114,11 @@ function showAdmin() {
 			clearInterval(clock);
 			frame.hidden = false;
 			loading.hidden = true;
+			followAdmin();
 			worker.postMessage({type: 'admin-ready'});
 			resolve();
 		}, 100);
-		frame.src = '/admin/';
+		frame.src = adminPath(new URLSearchParams(location.search).get('path')) || '/admin/';
 	});
 	if (navigator.locks) navigator.locks.request('archivebox-login', open).catch(failed);
 	else open();

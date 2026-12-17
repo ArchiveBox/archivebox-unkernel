@@ -25,7 +25,21 @@ async function start() {
     await navigator.locks.request('kwdisk:' + device.dataset.view, {steal: true}, async () => {
       if (signal.aborted) return;
       if (device.dataset.view === 'linux') {
-        device.querySelector('iframe').src = 'https://vm.archivebox.io/runtime/';
+        const viewer = device.querySelector('iframe');
+        const runtime = new URL('https://vm.archivebox.io/runtime/');
+        const path = new URLSearchParams(location.search).get('path');
+        if (path) runtime.searchParams.set('path', path);
+        addEventListener('message', ({origin, source, data}) => {
+          if (origin !== runtime.origin || source !== viewer.contentWindow ||
+              data?.type !== 'archivebox-path' || typeof data.path !== 'string') return;
+          // The iframe already adds browser history entries. Mirror its current
+          // URL without adding another stop to Back or reloading the VM.
+          const url = new URL(location.href);
+          url.searchParams.set('path', data.path);
+          url.search = url.search.replaceAll('%2F', '/');
+          if (url.href !== location.href) history.replaceState(history.state, '', url);
+        }, {signal});
+        viewer.src = runtime;
       } else {
         const module = await import(new URL('./live.js' + new URL(import.meta.url).search, location.href).href);
         if (signal.aborted) return;

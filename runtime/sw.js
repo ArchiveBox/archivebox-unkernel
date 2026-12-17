@@ -25,7 +25,9 @@ async function serveArchiveBox(event, url) {
 	const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
 	// All viewers connect to the same SharedWorker. Prefer the foreground
 	// client so an inactive page never has to wake up to forward HTTP.
-	const bridge = windows.find(client => client.url === bridgeURL || client.url === bridgeURL + '?android=1');
+	// Both the Linux viewer's initial admin path and Android use query
+	// parameters. Only the runtime document itself can forward requests.
+	const bridge = windows.find(client => client.url === bridgeURL || client.url.startsWith(bridgeURL + '?'));
 	const unavailable = (message, retry = false) => {
 		const headers = new Headers({ 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
 		// The VM starts on its own. Keep an early admin navigation waiting for it.
