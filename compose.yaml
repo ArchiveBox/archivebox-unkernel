@@ -1,14 +1,14 @@
 services:
   archivebox-live:
-    build:
-      context: .
-      dockerfile: Dockerfile.runtime
+    image: ghcr.io/archivebox/archivebox-unkernel:runtime
+    labels:
+      com.centurylinklabs.watchtower.enable: "true"
     restart: unless-stopped
     init: true
     environment:
       ARCHIVEBOX_ORIGIN: https://vm.archivebox.io
     volumes:
-      - ./runtime:/srv/runtime:ro
+      - ./runtime:/srv/guest:ro
       - ./artifacts:/srv/runtime/artifacts:ro
     read_only: true
     tmpfs:

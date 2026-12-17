@@ -1,0 +1,66 @@
+name: Publish ArchiveBox Live runtime
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/release-runtime.yml'
+      - '.dockerignore'
+      - 'Dockerfile.runtime'
+      - 'Caddyfile'
+      - 'package*.json'
+      - 'tracker.js'
+      - 'ethernet.js'
+      - 'wisp*.js'
+      - 'wisp*.mjs'
+      - 'android/profile.json'
+      - 'WasmDroid-LICENSE'
+      - 'runtime/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: archivebox-live-runtime
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, Linux, X64]
+    env:
+      IMAGE: ghcr.io/archivebox/archivebox-unkernel
+    steps:
+      - name: Set up archivebox-proxy
+        uses: ArchiveBox/monorepo/.github/actions/setup-archivebox-proxy@f91164d859e94809c97b1df8d0d45bac01fb89d3
+        with:
+          proxy: ${{ vars.ARCHIVEBOX_PROXY_LAN_URL }}
+          ca: ${{ vars.ARCHIVEBOX_PROXY_CA }}
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Build and check the runtime image
+        env:
+          REVISION: ${{ github.sha }}
+        run: |
+          docker build --file Dockerfile.runtime \
+            --build-arg HTTP_PROXY --build-arg HTTPS_PROXY --build-arg NO_PROXY \
+            --secret "id=ca-bundle,src=$SSL_CERT_FILE" \
+            --build-arg "RUNTIME_REVISION=$REVISION" \
+            --tag "$IMAGE:runtime-$REVISION" .
+          docker run --rm --entrypoint caddy "$IMAGE:runtime-$REVISION" \
+            validate --config /etc/caddy/Caddyfile
+      - name: Publish the runtime for Watchtower
+        env:
+          REVISION: ${{ github.sha }}
+        run: |
+          docker push "$IMAGE:runtime-$REVISION"
+          docker tag "$IMAGE:runtime-$REVISION" "$IMAGE:runtime"
+          docker push "$IMAGE:runtime"

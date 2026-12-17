@@ -7,8 +7,9 @@
 	root * /srv
 	header {
 		Cross-Origin-Opener-Policy same-origin
-		Cross-Origin-Embedder-Policy credentialless
+		Cross-Origin-Embedder-Policy require-corp
 		Cross-Origin-Resource-Policy cross-origin
+		X-ArchiveBox-Live-Revision {$ARCHIVEBOX_LIVE_REVISION:local}
 		Content-Security-Policy "frame-ancestors 'self' {$ARCHIVEBOX_SITE:https://archivebox.io} https://android.archivebox.io https://live.archivebox.io"
 		X-Content-Type-Options nosniff
 	}
@@ -18,7 +19,7 @@
 	# Image paths include their revision. The boot plan and launcher are mutable.
 	@images path /runtime/artifacts/* /runtime/android/*
 	header @images Cache-Control "public, max-age=31536000, immutable"
-	@launcher path /runtime/ /runtime/startup-ranges.json /runtime/sw.js
+	@launcher path /runtime/ /runtime/index.html /runtime/startup-ranges.json /runtime/setup.sh /runtime/*.js
 	header @launcher Cache-Control "no-cache"
 	header /runtime/sw.js Service-Worker-Allowed /
 
@@ -36,6 +37,14 @@
 	handle /runtime/ethernet {
 		reverse_proxy 127.0.0.1:{$ARCHIVEBOX_ETHERNET_PORT:8127}
 	}
+	# Only guest files selected by the disk updater should come from disk on the host.
+	@guest path /runtime/startup-ranges.json /runtime/setup.sh /runtime/android/*
+	handle @guest {
+		uri strip_prefix /runtime
+		root * /srv/guest
+		file_server
+	}
+
 	handle /runtime/* {
 		file_server
 	}

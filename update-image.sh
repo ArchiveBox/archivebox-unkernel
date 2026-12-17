@@ -67,13 +67,6 @@ jq -e --arg version "$artifact" --argjson imageSize "$size" \
 if [[ -f "$guest/setup.sh" ]]; then
 	install -m 644 "$guest/setup.sh" "$stage/setup.sh"
 fi
-if [[ -f "$guest/kernel.js" && -f "$guest/relay.js" ]]; then
-	# Older bundles predate the MessagePort transport. Keep the installed
-	# worker and relay together when such a bundle updates the guest disk;
-	# otherwise its old worker would restore the removed Vetro connection.
-	install -m 644 "$guest/"{http.js,kernel.js,relay.js} "$stage/"
-fi
-
 # The download may have overlapped another promotion. Never activate an old digest.
 [[ "$(dev_digest)" == "$digest" ]] || exit 0
 if [[ ! -e "$artifacts/$artifact" ]]; then
@@ -82,19 +75,9 @@ if [[ ! -e "$artifacts/$artifact" ]]; then
 	plan="$artifacts/$artifact/startup-ranges.json"
 fi
 install -m 644 "$plan" "$stage/startup-ranges.json"
-sed -E "s|live\.js\?v=[^\"]+|live.js?v=$artifact|" "$runtime/index.html" > "$stage/index.html"
-chmod 644 "$stage/index.html"
 # Publish immutable files before making fresh launcher loads select them.
 if [[ -f "$stage/setup.sh" ]]; then
 	mv -f "$stage/setup.sh" "$runtime/setup.sh"
 fi
-if [[ -f "$stage/kernel.js" ]]; then
-	mv -f "$stage/http.js" "$runtime/http.js"
-	if [[ -f "$stage/relay.js" ]]; then
-		mv -f "$stage/relay.js" "$runtime/relay.js"
-	fi
-	mv -f "$stage/kernel.js" "$runtime/kernel.js"
-fi
 mv -f "$stage/startup-ranges.json" "$runtime/startup-ranges.json"
-mv -f "$stage/index.html" "$runtime/index.html"
 echo "ArchiveBox Live now uses $source"

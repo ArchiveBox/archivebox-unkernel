@@ -8,11 +8,16 @@ COPY --from=caddy /usr/bin/caddy /usr/bin/caddy
 RUN cat /usr/bin/caddy > /usr/local/bin/caddy && chmod 755 /usr/local/bin/caddy && rm /usr/bin/caddy
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev
+RUN --mount=type=secret,id=ca-bundle,target=/run/ca-bundle.crt \
+    if [ -f /run/ca-bundle.crt ]; then export NODE_EXTRA_CA_CERTS=/run/ca-bundle.crt; fi; \
+    npm ci --omit=dev
 COPY android/profile.json ./android/profile.json
 COPY tracker.js ethernet.js wisp.js wisp-address.mjs WasmDroid-LICENSE ./
 COPY Caddyfile /etc/caddy/Caddyfile
 COPY runtime /srv/runtime
+ARG RUNTIME_REVISION=local
+RUN sed -i "s/?v=runtime/?v=${RUNTIME_REVISION}/g" /srv/runtime/index.html
+ENV ARCHIVEBOX_LIVE_REVISION=${RUNTIME_REVISION}
 ENV HOME=/tmp
 USER node
 CMD ["/bin/sh", "-c", "node tracker.js & node ethernet.js & exec caddy run --config /etc/caddy/Caddyfile"]

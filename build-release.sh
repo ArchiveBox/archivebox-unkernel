@@ -27,10 +27,10 @@ jq -n --arg version "$artifact" --argjson imageSize "$size" '{version:$version,i
 docker build --file "$directory/Dockerfile.runtime" --tag archivebox-live-profile "$directory"
 origin=http://127.0.0.1:8131
 container=$(docker run -d --rm -e ARCHIVEBOX_ORIGIN="$origin" -p 127.0.0.1:8131:8080 \
-	-v "$runtime:/srv/runtime:ro" -v "$image:/srv/runtime/artifacts/$artifact:ro" archivebox-live-profile)
+	-v "$runtime:/srv/guest:ro" -v "$image:/srv/runtime/artifacts/$artifact:ro" archivebox-live-profile)
 trap 'docker logs "$container"; docker stop "$container" >/dev/null' EXIT
 npm ci --prefix "$directory"
 "$directory/node_modules/.bin/playwright" install --with-deps chromium
 node "$directory/profile-startup.mjs" "$origin/runtime/" "$image"
-# Ship the tested worker with the disk so the updater also selects its Unkernel SDK.
-install -m 644 "$directory/runtime/"{kernel.js,http.js,relay.js,setup.sh} "$image/"
+# The runtime image owns the workers; the guest disk retains its matching setup script.
+install -m 644 "$directory/runtime/setup.sh" "$image/"
