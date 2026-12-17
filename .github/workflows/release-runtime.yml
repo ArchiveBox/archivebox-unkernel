@@ -45,6 +45,27 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - name: Verify the Unkernel source release asset
+        run: |
+          tag="unkernel-source-$(node -p 'require("./package.json").dependencies.unkernel')"
+          release=$(node -p 'require("./package.json").config.unkernel_source_release_id')
+          url=$(node -p 'require("./package.json").config.unkernel_source_url')
+          sha=$(node -p 'require("./package.json").config.unkernel_source_sha256')
+          size=$(node -p 'require("./package.json").config.unkernel_source_size')
+          asset="${url##*/}"
+          test "$url" = "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$asset"
+          curl --disable -fsS --max-time 30 \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/$release" |
+            jq -e --argjson release "$release" --arg tag "$tag" --arg url "$url" --arg sha "$sha" --argjson size "$size" '
+              .id == $release and .tag_name == $tag and .draft == false and
+              any(.assets[]; .browser_download_url == $url and .state == "uploaded" and
+                .digest == ("sha256:" + $sha) and .size == $size)
+            '
+          headers=$(mktemp)
+          status=$(curl --disable -fsSL --max-time 30 --max-filesize 1 --range 0-0 \
+            --dump-header "$headers" --output /dev/null --write-out '%{http_code}' "$url")
+          test "$status" = 206
+          grep -Eiq "^content-range: bytes 0-0/${size}[[:space:]]*$" "$headers"
       - name: Route Docker image pulls through archivebox-proxy
         run: |
           curl -fsSL https://raw.githubusercontent.com/ArchiveBox/archivebox-proxy/b984fc6c0779169a6a6c2706894489541b2f1e75/.github/setup-docker-proxy.sh -o "$RUNNER_TEMP/setup-docker-proxy.sh"

@@ -6,7 +6,13 @@ The distribution's [GPL license](unkernel/LICENSE),
 [MIT license](unkernel/LICENSE-MIT) and
 [third-party notices](unkernel/THIRD-PARTY.md) are served alongside it.
 
-- [Exact Unkernel source archive](https://codeload.github.com/pithings/unkernel/tar.gz/b033dc7b5026b31c3eb8491ccb36559e5f2fc306)
+[Download the complete source collection for this runtime](https://github.com/ArchiveBox/archivebox-unkernel/releases/download/unkernel-source-0.3.0-261202-b033dc7/unkernel-0.3.0-261202-b033dc7-source.tar)
+(459.54 MiB; SHA-256 `3ced593e072f3b969108c7aa247aeff62e2bb3997d298a9c875a984c2b895dbb`).
+The [ArchiveBox release](https://github.com/ArchiveBox/archivebox-unkernel/releases/tag/unkernel-source-0.3.0-261202-b033dc7) keeps this source
+available independently of runtime updates. The archive includes build commands
+and a checksum manifest tying each component to the pinned distribution.
+
+- [Upstream Unkernel source archive](https://codeload.github.com/pithings/unkernel/tar.gz/b033dc7b5026b31c3eb8491ccb36559e5f2fc306)
   ([build instructions](https://github.com/pithings/unkernel/blob/b033dc7b5026b31c3eb8491ccb36559e5f2fc306/README.md#-building-from-source)).
   This includes the JavaScript SDK, emulator, Linux and renderer patches,
   shaders, configuration, and scripts used to build the browser distribution.

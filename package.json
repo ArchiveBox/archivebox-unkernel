@@ -11,5 +11,11 @@
 	},
 	"devDependencies": {
 		"playwright": "1.65.1"
+	},
+	"config": {
+		"unkernel_source_release_id": "486115889",
+		"unkernel_source_url": "https://github.com/ArchiveBox/archivebox-unkernel/releases/download/unkernel-source-0.3.0-261202-b033dc7/unkernel-0.3.0-261202-b033dc7-source.tar",
+		"unkernel_source_sha256": "3ced593e072f3b969108c7aa247aeff62e2bb3997d298a9c875a984c2b895dbb",
+		"unkernel_source_size": "481863680"
 	}
 }

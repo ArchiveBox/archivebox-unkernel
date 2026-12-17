@@ -15,6 +15,7 @@ COPY android/profile.json ./android/profile.json
 COPY tracker.js ethernet.js wisp.js wisp-address.mjs WasmDroid-LICENSE ./
 COPY Caddyfile /etc/caddy/Caddyfile
 COPY runtime /srv/runtime
+LABEL org.opencontainers.image.documentation="https://github.com/ArchiveBox/archivebox-unkernel/releases/tag/unkernel-source-0.3.0-261202-b033dc7"
 ARG RUNTIME_REVISION=local
 RUN cp -R node_modules/unkernel/dist /srv/runtime/unkernel \
     && cp node_modules/unkernel/LICENSE node_modules/unkernel/LICENSE-MIT node_modules/unkernel/THIRD-PARTY.md /srv/runtime/unkernel/ \
