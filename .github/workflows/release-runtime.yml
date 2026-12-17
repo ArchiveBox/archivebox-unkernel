@@ -72,3 +72,11 @@ jobs:
           docker push "$IMAGE:runtime-$REVISION"
           docker tag "$IMAGE:runtime-$REVISION" "$IMAGE:runtime"
           docker push "$IMAGE:runtime"
+      - name: Verify Watchtower can pull the published runtime
+        env:
+          REVISION: ${{ github.sha }}
+        run: |
+          # Watchtower pulls anonymously. The publisher's login can hide a private package.
+          expected=$(docker image inspect --format '{{.Id}}' "$IMAGE:runtime-$REVISION")
+          docker --config "$(mktemp -d)" pull "$IMAGE:runtime"
+          test "$(docker image inspect --format '{{.Id}}' "$IMAGE:runtime")" = "$expected"
