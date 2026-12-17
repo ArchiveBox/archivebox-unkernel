@@ -6,10 +6,24 @@ async function start() {
   if (!crossOriginIsolated) {
     if (sessionStorage.isolating === location.pathname) {
       delete sessionStorage.isolating;
-      throw Error('Enable service workers and reload to start the virtual machine.');
+      throw Error('The virtual machine needs cross-origin isolation, but this page did not become isolated.');
     }
-    await navigator.serviceWorker.register('./isolation.js', {scope: './', updateViaCache: 'none'});
-    await navigator.serviceWorker.ready;
+    const script = new URL('./isolation.js' + new URL(import.meta.url).search, location.href);
+    const registration = await navigator.serviceWorker.register(script, {scope: './', updateViaCache: 'none'});
+    // ready can refer to the previous active worker during an upgrade.
+    const worker = registration.installing ?? registration.waiting ?? registration.active;
+    if (worker && worker.state !== 'activated') {
+      await new Promise((resolve, reject) => {
+        function stateChanged() {
+          if (worker.state !== 'activated' && worker.state !== 'redundant') return;
+          worker.removeEventListener('statechange', stateChanged);
+          if (worker.state === 'activated') resolve();
+          else reject(Error('The service worker did not activate.'));
+        }
+        worker.addEventListener('statechange', stateChanged);
+        stateChanged();
+      });
+    }
     sessionStorage.isolating = location.pathname;
     location.reload();
     return;
