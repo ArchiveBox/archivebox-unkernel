@@ -26,11 +26,25 @@ jq -n --arg version "$artifact" --argjson imageSize "$size" '{version:$version,i
 # Profile the real first login through the same runtime and service worker as Live.
 docker build --file "$directory/Dockerfile.runtime" --tag archivebox-live-profile "$directory"
 origin=http://127.0.0.1:8131
+# Only this disposable profiler logs image reads. The SharedWorker owns
+# these requests, so they never reach the launcher's Playwright page.
+sed '/^:8080 {$/r /dev/stdin' "$directory/Caddyfile" > "$work/Caddyfile" <<'EOF'
+	@not_image not path /runtime/artifacts/*/archivebox.erofs
+	log_skip @not_image
+	log {
+		output file /tmp/startup.ndjson
+		format json
+	}
+EOF
+# Run as the builder so the unprivileged container can write the mounted log.
+: > "$work/startup.ndjson"
 container=$(docker run -d --rm -e ARCHIVEBOX_ORIGIN="$origin" -p 127.0.0.1:8131:8080 \
+	--user "$(id -u):$(id -g)" -v "$work/startup.ndjson:/tmp/startup.ndjson" \
+	-v "$work/Caddyfile:/etc/caddy/Caddyfile:ro" \
 	-v "$runtime:/srv/guest:ro" -v "$image:/srv/runtime/artifacts/$artifact:ro" archivebox-live-profile)
 trap 'docker logs "$container"; docker stop "$container" >/dev/null' EXIT
 npm ci --prefix "$directory"
 "$directory/node_modules/.bin/playwright" install --with-deps chromium
-node "$directory/profile-startup.mjs" "$origin/runtime/" "$image"
+node "$directory/profile-startup.mjs" "$origin/runtime/" "$image" "$work/startup.ndjson"
 # The runtime image owns the workers; the guest disk retains its matching setup script.
 install -m 644 "$directory/runtime/setup.sh" "$image/"

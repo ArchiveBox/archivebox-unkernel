@@ -1,26 +1,31 @@
 import fs from 'node:fs';
 import { chromium } from 'playwright';
 
-const [runtime, artifactDir] = process.argv.slice(2);
+const [runtime, artifactDir, accessLog] = process.argv.slice(2);
 const browser = await chromium.launch();
 try {
 	const page = await browser.newPage();
 	const chunks = new Map();
 	const chunkSize = 256 * 1024;
 	const plan = JSON.parse(await (await page.request.get(new URL('startup-ranges.json', runtime).href)).text());
-	const image = new URL(`artifacts/${plan.version}/archivebox.erofs`, runtime).href;
-	page.on('response', response => {
-		if (response.status() !== 206 || response.url() !== image) return;
-		const match = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(response.headers()['content-range']);
-		if (!match) return;
+	const image = new URL(`artifacts/${plan.version}/archivebox.erofs`, runtime).pathname;
+	await page.goto(runtime, { waitUntil: 'domcontentloaded' });
+	await page.frameLocator('#admin').locator('[aria-label="Account: demo"]').waitFor({ timeout: 240_000 });
+
+	// Read completed responses through the first successful login, including
+	// only whole blocks of this build's guest disk.
+	for (const line of fs.readFileSync(accessLog, 'utf8').split('\n')) {
+		if (!line) continue;
+		const response = JSON.parse(line);
+		if (response.status !== 206 || response.request.uri !== image) continue;
+		const match = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(response.resp_headers['Content-Range']?.[0]);
+		if (!match) continue;
 		const [start, end, size] = match.slice(1).map(Number);
-		if (size !== plan.imageSize || start % chunkSize || (end + 1 !== size && (end + 1) % chunkSize)) return;
+		if (size !== plan.imageSize || start % chunkSize || (end + 1 !== size && (end + 1) % chunkSize)) continue;
 		for (let offset = start; offset <= end; offset += chunkSize) {
 			if (!chunks.has(offset)) chunks.set(offset, chunks.size);
 		}
-	});
-	await page.goto(runtime, { waitUntil: 'domcontentloaded' });
-	await page.frameLocator('#admin').locator('[aria-label="Account: demo"]').waitFor({ timeout: 240_000 });
+	}
 	if (!chunks.size) throw new Error('No guest image ranges were observed during startup');
 
 	// Prefetch in the order the guest needed each block, merging adjacent blocks
