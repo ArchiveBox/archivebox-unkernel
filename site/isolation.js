@@ -12,7 +12,7 @@ self.addEventListener('fetch', event => {
 		const headers = new Headers(response.headers);
 		const origin = 'https://vm.archivebox.io';
 		headers.set('Cross-Origin-Opener-Policy', 'same-origin');
-		headers.set('Cross-Origin-Embedder-Policy', 'credentialless');
+		headers.set('Cross-Origin-Embedder-Policy', 'require-corp');
 		headers.set('Permissions-Policy', `cross-origin-isolated=(self "${origin}")`);
 		return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 	})());

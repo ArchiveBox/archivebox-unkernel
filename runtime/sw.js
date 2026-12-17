@@ -66,7 +66,7 @@ async function serveArchiveBox(event, url) {
 		csp.push(`frame-ancestors 'self' ${site} https://live.archivebox.io`);
 		outgoing.set('Content-Security-Policy', csp.join('; '));
 		outgoing.delete('X-Frame-Options');
-		outgoing.set('Cross-Origin-Embedder-Policy', 'credentialless');
+		outgoing.set('Cross-Origin-Embedder-Policy', 'require-corp');
 	}
 	return new Response(result.body, { status: result.status, statusText: result.statusText, headers: outgoing });
 }

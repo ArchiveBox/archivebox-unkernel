@@ -7,7 +7,7 @@
 	root * /srv
 	header {
 		Cross-Origin-Opener-Policy same-origin
-		Cross-Origin-Embedder-Policy credentialless
+		Cross-Origin-Embedder-Policy require-corp
 		Cross-Origin-Resource-Policy cross-origin
 		Content-Security-Policy "frame-ancestors 'self' {$ARCHIVEBOX_SITE:https://archivebox.io} https://android.archivebox.io https://live.archivebox.io"
 		X-Content-Type-Options nosniff
