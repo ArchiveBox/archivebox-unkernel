@@ -16,7 +16,9 @@ COPY tracker.js ethernet.js wisp.js wisp-address.mjs WasmDroid-LICENSE ./
 COPY Caddyfile /etc/caddy/Caddyfile
 COPY runtime /srv/runtime
 ARG RUNTIME_REVISION=local
-RUN sed -i "s/?v=runtime/?v=${RUNTIME_REVISION}/g" /srv/runtime/index.html
+RUN cp -R node_modules/unkernel/dist /srv/runtime/unkernel \
+    && cp node_modules/unkernel/LICENSE node_modules/unkernel/LICENSE-MIT node_modules/unkernel/THIRD-PARTY.md /srv/runtime/unkernel/ \
+    && sed -i "s/?v=runtime/?v=${RUNTIME_REVISION}/g" /srv/runtime/index.html
 ENV ARCHIVEBOX_LIVE_REVISION=${RUNTIME_REVISION}
 ENV HOME=/tmp
 USER node

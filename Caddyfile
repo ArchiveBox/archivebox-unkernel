@@ -19,7 +19,7 @@
 	# Image paths include their revision. The boot plan and launcher are mutable.
 	@images path /runtime/artifacts/* /runtime/android/*
 	header @images Cache-Control "public, max-age=31536000, immutable"
-	@launcher path /runtime/ /runtime/index.html /runtime/startup-ranges.json /runtime/setup.sh /runtime/*.js
+	@launcher path /runtime/ /runtime/index.html /runtime/startup-ranges.json /runtime/setup.sh /runtime/*.js /runtime/unkernel/*
 	header @launcher Cache-Control "no-cache"
 	header /runtime/sw.js Service-Worker-Allowed /
 

@@ -1,4 +1,4 @@
-import { BaseDisk, bundledBoot, bundledKernelUrl, createKernel, decodeSnapshot, encodeSnapshot, FlushTracker, HttpBase, loadKernelModule } from 'https://cdn.jsdelivr.net/npm/unkernel@0.3.0-261202-b033dc7/dist/web.mjs';
+import { BaseDisk, bundledBoot, bundledKernelUrl, createKernel, decodeSnapshot, encodeSnapshot, FlushTracker, HttpBase, loadKernelModule } from './unkernel/web.mjs';
 import { fetchArchiveBox } from './http.js?v=2';
 
 let vm;
