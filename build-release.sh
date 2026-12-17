@@ -8,10 +8,6 @@ image="$work/live-image"
 runtime="$work/live-runtime"
 mkdir -p "$distro" "$runtime"
 
-# This disk matches the Unkernel SDK pinned by the launcher.
-base=debian-3287d779063081d0.erofs
-curl -fsSL https://github.com/pithings/unkernel/releases/download/v0.3.0-261202-b033dc7/debian.erofs -o "$distro/$base"
-printf '3287d779063081d036e1e616ef0b41c601736ad46ad778ad048644a26eaa7450  %s\n' "$distro/$base" | sha256sum -c
 "$directory/build-image.sh" "$distro" "$image"
 chmod 755 "$image"
 

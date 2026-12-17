@@ -7,6 +7,7 @@ RUN fsck.erofs --extract=/debian /debian.erofs
 
 FROM ${ARCHIVEBOX_IMAGE} AS guest
 ARG ARCHIVEBOX_VERSION
+ARG ARCHIVEBOX_DESKTOP=0
 # Keep the tested ArchiveBox filesystem and its native dependencies. Unkernel
 # supplies the boot tools and mounts the browser's existing home for UID 1000.
 USER root
@@ -19,7 +20,7 @@ COPY --from=erofs --chown=1000:1000 /debian/home/user/ /home/user/
 COPY image-env.sh /opt/archivebox/env.sh
 COPY provision-image.sh /tmp/provision-image.sh
 RUN ["/bin/bash", "/tmp/provision-image.sh"]
-RUN --network=none ["/bin/bash", "-ec", "sudo -Hu user bash /tmp/provision-image.sh check; rm /tmp/provision-image.sh"]
+RUN --network=none ["/bin/bash", "-ec", "sudo -Hu user bash /tmp/provision-image.sh check \"$ARCHIVEBOX_DESKTOP\"; rm /tmp/provision-image.sh"]
 
 FROM guest AS collection
 COPY provision-index.sh /tmp/provision-index.sh
@@ -41,6 +42,9 @@ RUN mkfs.erofs --quiet -L kwroot -C 65536 -zzstd,level=6 \
     --exclude-path=opt/archivebox/lib/cache/chromewebstore \
     /archivebox.erofs /archivebox
 
-FROM scratch
+# The desktop initializes its own collection. Never ship the demo database.
+FROM scratch AS desktop
 COPY --from=image /archivebox.erofs /
+
+FROM desktop AS live
 COPY --from=index /archivebox-index.sqlite3.gz /
