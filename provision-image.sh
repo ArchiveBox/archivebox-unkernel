@@ -18,11 +18,11 @@ if [[ "${1:-}" == check ]]; then
 	if [[ "$2" == 1 ]]; then
 		export PATH="$ABXPKG_LIB_DIR/bash/opencode/bin:$PATH"
 	fi
-	RUNTIME_PATH="$PATH" uv run --no-project --no-sync --python /venv/bin/python python - "$2" <<'PY'
+	RUNTIME_PATH="$PATH" uv run --no-project --python /venv/bin/python python - <<'PY'
 import asyncio
 import os
+import shutil
 import subprocess
-import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -58,15 +58,17 @@ async def prepare(output: Path) -> None:
                 raise RuntimeError(f"No cached launch plan for {hook.name}")
             prepared += 1
             if hook.name == "on_CrawlSetup__80_archivewebpage_prepare":
-                # Ship the versioned extension copy only. The crawl directory
-                # is temporary and no browser or user profile exists yet.
-                collection = "data" if sys.argv[1] == "1" else "archivebox"
-                personas = Path.home() / collection / "personas"
+                # Runtime persona roots change on every crawl. Only publish
+                # the prepared extension next to the installed tools, never
+                # a Chrome profile or a crawl's selection metadata.
+                personas = output / "personas"
                 env["PERSONAS_DIR"] = str(personas)
                 env["CRAWL_DIR"] = str(output)
                 subprocess.run([hook.path], cwd=output, env=env, check=True)
                 if not any((personas / ".archivewebpage").glob("*/bg.js")):
                     raise RuntimeError("Missing prepared ArchiveWeb.page extension")
+                root = Path(os.environ["ABXPKG_LIB_DIR"]) / "chromewebstore"
+                shutil.move(personas / ".archivewebpage", root / ".archivewebpage")
     print(f"Prepared {prepared} hook launch plans")
 
 
