@@ -1,0 +1,20 @@
+provision-image.sh
+  s_cbdca2b452bda0::t_32103965665c13 4-7,17-20,22-41,43-56,60-63,67,70-75
+  s_cbdca2b452bda0::t_ed1e7a2e947125 21,42,57-59,64-66,68-69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e6f7b1aeef30752994b0d233358381b11f265531",
+  "prompts": {},
+  "sessions": {
+    "s_cbdca2b452bda0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2833e-00e5-77a2-9dfc-27f323d09db5",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
