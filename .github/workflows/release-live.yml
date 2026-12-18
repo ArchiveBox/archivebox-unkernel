@@ -5,8 +5,13 @@ on:
     branches: [main]
     paths: ['.github/workflows/release-live.yml', 'Dockerfile', 'build-*.sh', 'provision-*.sh', 'image-env.sh', 'profile-startup.mjs']
   workflow_dispatch:
+    inputs:
+      archivebox_dev_digest:
+        description: Promoted linux/arm64 digest of archivebox:dev
+        type: string
+        required: false
   schedule:
-    # Follow the promoted dev image without making the demo a production release job.
+    # Reconcile missed release notifications and interrupted builds.
     - cron: '17,47 * * * *'
 
 permissions:
@@ -36,12 +41,19 @@ jobs:
           password: ${{ github.token }}
       - name: Select the published dev image
         id: image
+        env:
+          EXPECTED: ${{ inputs.archivebox_dev_digest }}
         shell: bash
         run: |
           set -euo pipefail
           CURRENT=$(docker buildx imagetools inspect "$GHCR_IMAGE:dev" --raw |
             jq -er '.manifests[] | select(.platform.os == "linux" and .platform.architecture == "arm64") | .digest')
           [[ "$CURRENT" =~ ^sha256:[0-9a-f]{64}$ ]]
+          # A release notification can wait behind a newer promotion.
+          if [[ -n "$EXPECTED" && "$EXPECTED" != "$CURRENT" ]]; then
+            echo "Superseded by $CURRENT"
+            exit 0
+          fi
           TAG="$LIVE_REGISTRY:live-${CURRENT#sha256:}"
           if docker buildx imagetools inspect "$TAG" >/dev/null 2>&1; then
             echo "The Live image for $CURRENT is already published"
