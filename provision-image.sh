@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 if [[ "${1:-}" == check ]]; then
+	# The distro's login PATH differs from Docker's sudo secure_path. Use
+	# the same lookup order as the guest so abxpkg can validate the plans
+	# on first boot without relaxing PATH, interpreter or file checks.
+	export PATH="/run/kw/bin:$HOME/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/lib/kw/bin"
 	source /opt/archivebox/env.sh
 	cd "$HOME"
 	if [[ "$2" == 0 ]]; then test -z "$(command -v java || true)"; fi
@@ -10,6 +14,65 @@ if [[ "${1:-}" == check ]]; then
 	read -r -a plugins <<<"$plugins"
 	test "${#plugins[@]}" -gt 0
 	abx-dl install "${plugins[@]}"
+
+	if [[ "$2" == 1 ]]; then
+		export PATH="$ABXPKG_LIB_DIR/bash/opencode/bin:$PATH"
+	fi
+	RUNTIME_PATH="$PATH" uv run --no-project --no-sync --python /venv/bin/python python - "$2" <<'PY'
+import asyncio
+import os
+import subprocess
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from abx_dl.catalog import PluginCatalog
+from abx_dl.config import get_config, get_explicit_user_env, get_plugin_env
+from abx_dl.execution import plugin_process_env
+from abx_dl.orchestrator import create_bus, get_phase_hooks, install_plugins
+from abx_dl.services.binary_service import build_plugin_process_env
+from abxpkg import prepare_script_exec_plan
+
+# uv prepends its own scripts directory. The installed server starts
+# directly from /venv/bin and does not activate a virtual environment.
+os.environ["PATH"] = os.environ.pop("RUNTIME_PATH")
+os.environ.pop("VIRTUAL_ENV", None)
+
+
+async def prepare(output: Path) -> None:
+    catalog = PluginCatalog.discover(runtime="archivebox")
+    bus = create_bus()
+    await install_plugins(catalog, config=get_explicit_user_env(), runtime="archivebox", output_dir=output, bus=bus)
+    config = await get_config(bus)
+    prepared = 0
+    for phase in ("CrawlSetup", "Snapshot"):
+        for plugin, hook in get_phase_hooks(catalog, phase):
+            runtime = await get_plugin_env(bus, plugin=plugin, run_output_dir=output, config=config)
+            if plugin.enabled_key in plugin.config.properties and not runtime[plugin.enabled_key]:
+                continue
+            # The provider overlays include interpreter and library paths.
+            # Bare shell plans would miss when the server supplies these.
+            env = await build_plugin_process_env(bus, catalog=catalog, plugin=plugin, runtime_env=runtime.to_env())
+            env = plugin_process_env(str(hook.path), env)
+            if not prepare_script_exec_plan(hook.path, env=env):
+                raise RuntimeError(f"No cached launch plan for {hook.name}")
+            prepared += 1
+            if hook.name == "on_CrawlSetup__80_archivewebpage_prepare":
+                # Ship the versioned extension copy only. The crawl directory
+                # is temporary and no browser or user profile exists yet.
+                collection = "data" if sys.argv[1] == "1" else "archivebox"
+                personas = Path.home() / collection / "personas"
+                env["PERSONAS_DIR"] = str(personas)
+                env["CRAWL_DIR"] = str(output)
+                subprocess.run([hook.path], cwd=output, env=env, check=True)
+                if not any((personas / ".archivewebpage").glob("*/bg.js")):
+                    raise RuntimeError("Missing prepared ArchiveWeb.page extension")
+    print(f"Prepared {prepared} hook launch plans")
+
+
+with TemporaryDirectory() as directory:
+    asyncio.run(prepare(Path(directory)))
+PY
 	exit
 fi
 
