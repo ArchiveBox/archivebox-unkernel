@@ -1,0 +1,20 @@
+update-image.sh
+  s_3edee46b0f31d6::t_77bac0d277ca5c 33-37,66,68,72
+  s_3edee46b0f31d6::t_9c94166876c418 11-32,38,71,84,114
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9b83b4a9821452bc4a1da8f78af0177685ea9e95",
+  "prompts": {},
+  "sessions": {
+    "s_3edee46b0f31d6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28380-f9c0-78b0-892c-7fe6b1158a07",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
