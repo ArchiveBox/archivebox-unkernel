@@ -68,8 +68,13 @@ jobs:
           grep -Eiq "^content-range: bytes 0-0/${size}[[:space:]]*$" "$headers"
       - name: Route Docker image pulls through archivebox-proxy
         run: |
+          # Watchtower reads the moving runtime tag directly. A cached manifest
+          # can return the previous release immediately after a successful push.
+          sudo install -d /run/systemd/system/docker.service.d
+          printf '[Service]\nEnvironment="NO_PROXY=ghcr.io"\n' | sudo tee /run/systemd/system/docker.service.d/registry.conf
           curl -fsSL https://raw.githubusercontent.com/ArchiveBox/archivebox-proxy/b984fc6c0779169a6a6c2706894489541b2f1e75/.github/setup-docker-proxy.sh -o "$RUNNER_TEMP/setup-docker-proxy.sh"
           bash "$RUNNER_TEMP/setup-docker-proxy.sh"
+          test "$(docker info --format '{{.NoProxy}}')" = ghcr.io
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
