@@ -15,6 +15,8 @@ export DATA_DIR="$PWD"
 # outside the shipped collection keeps app initialization and user data out of it.
 export REFERENCE_DIR
 REFERENCE_DIR=$(mktemp -d)
+# Django setup drops root privileges to the guest user before creating files.
+chown user:user "$REFERENCE_DIR"
 (
     cd "$REFERENCE_DIR"
     DATA_DIR="$PWD" uv run --no-project --python /venv/bin/python python - <<'PY'
