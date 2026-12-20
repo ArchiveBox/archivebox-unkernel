@@ -46,6 +46,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify the Unkernel source release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           tag="unkernel-source-$(node -p 'require("./package.json").dependencies.unkernel')"
           release=$(node -p 'require("./package.json").config.unkernel_source_release_id')
@@ -54,8 +56,9 @@ jobs:
           size=$(node -p 'require("./package.json").config.unkernel_source_size')
           asset="${url##*/}"
           test "$url" = "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$asset"
-          curl --disable -fsS --max-time 30 \
-            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/$release" |
+          # Shared runners exhaust the anonymous metadata limit. Keep the
+          # actual download anonymous to verify public source availability.
+          gh api "repos/$GITHUB_REPOSITORY/releases/$release" |
             jq -e --argjson release "$release" --arg tag "$tag" --arg url "$url" --arg sha "$sha" --argjson size "$size" '
               .id == $release and .tag_name == $tag and .draft == false and
               any(.assets[]; .browser_download_url == $url and .state == "uploaded" and
