@@ -1,0 +1,19 @@
+.github/workflows/release-runtime.yml
+  s_cbdca2b452bda0::t_7d502b40d97827 49-50,59-61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "33f755d0ae6e0aa90d0d240b5c9e56cb6a8c9c4c",
+  "prompts": {},
+  "sessions": {
+    "s_cbdca2b452bda0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2833e-00e5-77a2-9dfc-27f323d09db5",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
