@@ -23,7 +23,7 @@ if [[ "${1:-}" == check ]]; then
 	if [[ "$2" == 1 ]]; then
 		export PATH="$ABXPKG_LIB_DIR/bash/opencode/bin:$PATH"
 	fi
-	RUNTIME_PATH="$PATH" uv run --no-project --python /venv/bin/python python - "${3:-}" <<'PY'
+	RUNTIME_PATH="$PATH" uv run --no-project --python /venv/bin/python python - "$2" <<'PY'
 import asyncio
 import os
 import shutil
@@ -42,7 +42,9 @@ from abxpkg import prepare_script_exec_plan
 # uv prepends its own scripts directory. Restore the actual worker
 # environment before resolving providers and preparing their plans.
 os.environ["PATH"] = os.environ.pop("RUNTIME_PATH")
-if sys.argv[1] == "wsl":
+# Both desktop guests run the supervised worker in /venv. Live uses
+# its direct launcher and retains its existing environment.
+if sys.argv[1] == "1":
     os.environ["VIRTUAL_ENV"] = "/venv"
 else:
     os.environ.pop("VIRTUAL_ENV", None)
