@@ -5,6 +5,11 @@ if [[ "${1:-}" == check ]]; then
 	# the same lookup order as the guest so abxpkg can validate the plans
 	# on first boot without relaxing PATH, interpreter or file checks.
 	export PATH="/run/kw/bin:$HOME/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/lib/kw/bin"
+	# Both PATH and VIRTUAL_ENV are part of abxpkg's cache key. The WSL
+	# guest enters a clean chroot, without the Unkernel login profile.
+	if [[ ${3:-} == wsl ]]; then
+		export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+	fi
 	source /opt/archivebox/env.sh
 	cd "$HOME"
 	if [[ "$2" == 0 ]]; then test -z "$(command -v java || true)"; fi
@@ -18,11 +23,12 @@ if [[ "${1:-}" == check ]]; then
 	if [[ "$2" == 1 ]]; then
 		export PATH="$ABXPKG_LIB_DIR/bash/opencode/bin:$PATH"
 	fi
-	RUNTIME_PATH="$PATH" uv run --no-project --python /venv/bin/python python - <<'PY'
+	RUNTIME_PATH="$PATH" uv run --no-project --python /venv/bin/python python - "${3:-}" <<'PY'
 import asyncio
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -33,10 +39,13 @@ from abx_dl.orchestrator import create_bus, get_phase_hooks, install_plugins
 from abx_dl.services.binary_service import build_plugin_process_env
 from abxpkg import prepare_script_exec_plan
 
-# uv prepends its own scripts directory. The installed server starts
-# directly from /venv/bin and does not activate a virtual environment.
+# uv prepends its own scripts directory. Restore the actual worker
+# environment before resolving providers and preparing their plans.
 os.environ["PATH"] = os.environ.pop("RUNTIME_PATH")
-os.environ.pop("VIRTUAL_ENV", None)
+if sys.argv[1] == "wsl":
+    os.environ["VIRTUAL_ENV"] = "/venv"
+else:
+    os.environ.pop("VIRTUAL_ENV", None)
 
 
 async def prepare(output: Path) -> None:
