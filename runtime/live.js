@@ -169,10 +169,13 @@ async function start() {
 	await navigator.serviceWorker.ready;
 	// Use one stable URL across image refreshes. An open collection continues
 	// reading its original immutable image until the last client disconnects.
-	const url = new URL('./kernel.js?v=shared9', import.meta.url);
+	const url = new URL('./kernel.js?v=shared10', import.meta.url);
 	const options = {type: 'module', name: 'archivebox-live'};
 	const shared = typeof SharedWorker === 'function';
-	const owner = shared ? new SharedWorker(url, options) : new Worker(url, options);
+	// A reload briefly leaves the VM without a viewer. Keep it available
+	// for the new document to reattach its disk instead of cold-booting
+	// when background writes have advanced past the last RAM snapshot.
+	const owner = shared ? new SharedWorker(url, {...options, extendedLifetime: true}) : new Worker(url, options);
 	worker = shared ? owner.port : owner;
 	owner.addEventListener('error', event => failed(event.message));
 	if (android) {
