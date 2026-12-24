@@ -16,7 +16,7 @@ const sockets = new WebSocketServer({noServer: true, maxPayload: 65541});
 // Only the published Chrome and Edge builds have stable extension origins.
 // Self-hosted relays can pin one unpacked or per-install browser origin.
 const origins = new Set([
-  'https://android.archivebox.io', 'https://live.archivebox.io',
+  'https://abxpkg.archivebox.io', 'https://android.archivebox.io', 'https://live.archivebox.io',
   'chrome-extension://habonpimjphpdnmcfkaockjnffodikoj',
   'chrome-extension://dmlljpjhnfjgchbkcgheebcffocgooeh',
 ]);
