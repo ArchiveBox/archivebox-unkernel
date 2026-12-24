@@ -21,10 +21,12 @@ chown user:user "$REFERENCE_DIR"
     cd "$REFERENCE_DIR"
     DATA_DIR="$PWD" uv run --no-project --python /venv/bin/python python - <<'PY'
 from archivebox.config.django import setup_django
-from django.core.management import call_command
+from archivebox.misc.db import apply_migrations
 
 setup_django()
-call_command("migrate", interactive=False, verbosity=0)
+# The first schema write needs ArchiveBox's migration lock even before
+# django_migrations exists in this reference database.
+apply_migrations(verbosity=0)
 PY
 )
 # Keep migration results and the login accounts. ArchiveBox creates a new machine,
