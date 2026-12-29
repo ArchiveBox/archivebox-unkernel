@@ -5,8 +5,9 @@ Requires=docker.service
 Wants=network-online.target
 
 [Service]
+WorkingDirectory=/opt/archivebox.hub
 Type=oneshot
 ExecStart=/opt/archivebox.live/update-image.sh /opt/archivebox.live
 # The node's Watchtower only follows ArchiveBox Server. Compose leaves
 # the running Live container alone when the runtime image is unchanged.
-ExecStart=/usr/bin/docker compose -f /opt/archivebox.live/compose.yaml up --detach --no-deps --pull always archivebox-live
+ExecStart=/usr/bin/docker compose up --detach --no-deps --pull always archivebox-live
