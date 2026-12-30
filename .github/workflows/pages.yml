@@ -12,6 +12,11 @@ permissions:
 concurrency:
   group: live-pages-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name != 'schedule' }}
+env:
+  # Use a separate key pair to identify AWS activity from this repository.
+  AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID_ARCHIVEBOX_UNKERNEL }}
+  AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY_ARCHIVEBOX_UNKERNEL }}
+
 jobs:
   build:
     runs-on: ubuntu-latest
