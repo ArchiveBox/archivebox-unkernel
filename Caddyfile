@@ -31,6 +31,11 @@
 		reverse_proxy 127.0.0.1:8129
 	}
 
+	# Disk reads use HTTP ranges before the guest starts. Keep them on Live
+	# alongside Wisp so boot never depends on a separate plugin's tunnel.
+	handle /vm/abxpkg-*.erofs.* {
+		reverse_proxy vm-assets:8080
+	}
 	handle /runtime/wisp/ {
 		reverse_proxy 127.0.0.1:8128
 	}
